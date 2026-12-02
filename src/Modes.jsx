@@ -38,6 +38,16 @@ const MODES = [
     locked: false,
   },
   {
+    id: 'christmas',
+    icon: '🎁',
+    img: '/modes/christmas.webp', // sem a arte ainda, aparece o emoji
+    title: 'Gift Rush',
+    badge: 'Christmas', // jogo de Natal (dezembro)
+    sub: "Fly PIRB's sleigh through the Christmas night, catch the floating gifts and dodge buildings, birds and storms.",
+    locked: false,
+    href: '/christmas',
+  },
+  {
     id: 'recap',
     icon: '🗓️',
     img: '/bomb-laurel.webp',

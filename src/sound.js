@@ -321,6 +321,14 @@ Object.assign(SYNTH, {
     swish({ type: 'bandpass', f0: 7500, f1: 3000, q: 0.6, dur: 1.1, gain: 0.14, at: 1.25 })
   },
   solo_chest_empty: () => chip([392, 349, 311, 262], { type: 'triangle', step: 0.14, dur: 0.18, gain: 0.14 }),
+  // GIFT RUSH, presente dourado: o ta-ta-ta TÂÂ da fanfarra do baú, curto e com UMA batida grave só (sem o "TUM tum")
+  xmas_gold: () => {
+    chip([392, 392, 392], { step: 0.11, dur: 0.1, gain: 0.13 })
+    ;[523, 659, 784].forEach((hz) => tone({ type: 'square', f0: hz, dur: 0.6, gain: 0.1, at: 0.36 }))
+    tone({ type: 'triangle', f0: 131, dur: 0.7, gain: 0.22, at: 0.36 })
+    swish({ type: 'highpass', f0: 5500, f1: 3500, q: 0.7, dur: 0.6, gain: 0.1, at: 0.36 })
+    chip([1047, 1319, 1568, 2093], { type: 'triangle', step: 0.05, dur: 0.12, gain: 0.08, at: 0.5 })
+  },
   // FASE CONCLUÍDA (~2,4 s): corrida subindo, acorde de metais com baixo e prato, resposta mais aguda e acorde final
   solo_clear: () => {
     chip([523, 659, 784, 1047], { step: 0.09, dur: 0.1, gain: 0.13 })
