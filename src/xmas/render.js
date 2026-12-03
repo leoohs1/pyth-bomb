@@ -299,6 +299,17 @@ function drawSleigh(ctx, g, x, y, ppt) {
   const sl = A('sleigh')
   const sw = sl ? (sl.naturalWidth / APX) * ppt : W * 1.35, sh = sl ? (sl.naturalHeight / APX) * ppt : H * 1.7
   const sx0 = x - ppt * 0.5, sy0 = y + H + ppt * 0.04 - sh // esquis no pé da caixa
+  // turbo ligado: aura laranja-dourada pulsando atrás do trenó (no último segundo pisca pra avisar que vai acabar)
+  const glow = g.turbo > 0 ? (g.turbo < 1 ? (Math.floor(g.turbo * 8) % 2 ? 1 : 0.15) : 0.8 + 0.2 * Math.sin(g.t * 12)) : 0
+  if (glow > 0) {
+    const gx = x + W * 0.55, gy = y + H * 0.45, gr = ppt * 2.7
+    ctx.save()
+    ctx.translate(gx, gy); ctx.scale(1.55, 0.8); ctx.translate(-gx, -gy) // aura achatada, do tamanho do trenó + renas
+    const au = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr)
+    au.addColorStop(0, `rgba(255,236,150,${0.9 * glow})`); au.addColorStop(0.45, `rgba(255,170,60,${0.6 * glow})`); au.addColorStop(1, 'rgba(255,120,30,0)')
+    ctx.fillStyle = au; ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill()
+    ctx.restore()
+  }
   // renas na frente (a de trás um quadro adiantado), com as rédeas douradas
   const fr = Math.floor(g.t * 11)
   const rx = sx0 + sw + ppt * 0.15
@@ -317,7 +328,9 @@ function drawSleigh(ctx, g, x, y, ppt) {
     ctx.drawImage(pirb, fi * fw, 0, fw, fh, Math.round(px - pw / 2), Math.round(top), Math.round(pw), Math.round(ph))
     drawSantaHat(ctx, px - pw * 0.02, top + ph * 0.02, pw * 0.56)
   }
+  if (glow > 0) { ctx.shadowColor = `rgba(255,190,70,${glow})`; ctx.shadowBlur = ppt * 0.6 } // contorno brilhando no trenó
   if (sl) ctx.drawImage(sl, Math.round(sx0), Math.round(sy0), Math.round(sw), Math.round(sh))
+  ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'
 
   // brilho mágico atrás do trenó
   for (let i = 0; i < 10; i++) {
