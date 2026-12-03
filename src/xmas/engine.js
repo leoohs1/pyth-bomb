@@ -17,7 +17,63 @@ export const MAX_LIVES = 3
 const FLY = 7.5                      // velocidade de subir/descer
 const MAX_Y = GROUND - SLEIGH.h - 0.05
 
-export const speedOf = (night) => Math.min(10.5, 5 + (night - 1) * 0.6)
+export const RULES_V = 2            // mude quando as regras mudarem: o servidor recusa partidas de páginas antigas
+export const speedOf = (night) => Math.min(13, 5 + (night - 1) * 0.65)
+export const TURBO_SPEED = 1.6       // turbo: voa 60% mais rápido, atravessa tudo e cada casa vale 3 pontos
+export const CLOSE_GAP = 0.45        // passar a menos disso de um obstáculo sem encostar = "Close call!"
+export const CLOSE_PTS = 25
+export const PYTH_PTS = 250          // presente dourado da Pyth (raro, sempre num lugar arriscado)
+
+// ---- conta igual em qualquer celular: o servidor refaz a partida pra conferir a pontuação do ranking.
+// Math.sin e Math.hypot podem dar resultados um tiquinho diferentes no Safari e no Chrome; estas usam só
+// + - * / e floor, que são iguais em todo lugar.
+const TAU = Math.PI * 2
+export function dsin(x) {
+  let r = x - Math.floor(x / TAU) * TAU           // 0..2π
+  if (r > Math.PI) r -= TAU                       // -π..π
+  if (r > Math.PI / 2) r = Math.PI - r            // -π/2..π/2 (mesmo seno)
+  else if (r < -Math.PI / 2) r = -Math.PI - r
+  const r2 = r * r
+  return r * (1 - r2 / 6 * (1 - r2 / 20 * (1 - r2 / 42 * (1 - r2 / 72 * (1 - r2 / 110)))))
+}
+const dist2 = (dx, dy) => Math.sqrt(dx * dx + dy * dy)
+
+// ---- semana do evento: começa segunda 00:00 UTC. Todo mundo voa a MESMA cidade a semana toda.
+export function weekOf(ms = Date.now()) {
+  const d = new Date(ms)
+  const day = (d.getUTCDay() + 6) % 7 // segunda = 0
+  const mon = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)
+  return new Date(mon).toISOString().slice(0, 10)
+}
+export const weekEnd = (week) => Date.parse(week + 'T00:00:00Z') + 7 * 86400000
+export function weekSeed(week) {
+  let h = 2166136261
+  for (const ch of 'gift-rush:' + week) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0 }
+  return h || 1
+}
+
+// ---- comandos de cada passo num número só (é isso que vai pro servidor conferir)
+// bit 0 = sobe, bit 1 = desce, resto = altura do dedo (centésimos de casa + 1; 0 = sem dedo)
+export function encodeInput(i) {
+  const t = i.targetY != null && Number.isFinite(i.targetY) ? Math.max(0, Math.min(2000, Math.round(i.targetY * 100))) + 1 : 0
+  return (i.up ? 1 : 0) | (i.down ? 2 : 0) | (t << 2)
+}
+export function decodeInput(c) {
+  const t = c >> 2
+  return { up: !!(c & 1), down: !!(c & 2), targetY: t ? (t - 1) / 100 : null }
+}
+
+// refaz uma partida inteira a partir da semente + comandos gravados (o servidor usa pra conferir)
+export function replay(seed, inp, steps, dt) {
+  const g = createGame(seed)
+  let k = 0, next = inp.length ? inp[0] : Infinity, code = 0
+  for (let n = 0; n < steps; n++) {
+    while (n === next) { code = inp[k + 1]; k += 2; next = k < inp.length ? next + inp[k] : Infinity }
+    step(g, decodeInput(code), dt)
+    if (g.status === 'over') return { g, steps: n + 1 }
+  }
+  return { g, steps }
+}
 export const multOf = (chain) => Math.min(5, 1 + Math.floor(chain / 5)) // a cada 5 presentes seguidos, +1 no multiplicador
 
 // sorteio com semente (dá pra repetir uma partida nos testes)
@@ -29,12 +85,12 @@ export function rng(seed = Date.now()) {
 export function createGame(seed) {
   return {
     rand: rng(seed), t: 0, dist: 0, night: 1, speed: speedOf(1),
-    score: 0, gifts: 0, golden: 0, chain: 0, bestChain: 0,
-    lives: MAX_LIVES, star: 0, magnet: 0, // segundos restantes de cada poder
+    score: 0, gifts: 0, golden: 0, pyth: 0, close: 0, chain: 0, bestChain: 0,
+    lives: MAX_LIVES, star: 0, magnet: 0, turbo: 0, shield: false, // segundos restantes de cada poder (escudo = 1 batida)
     status: 'play', statusT: 0,
     sleigh: { y: 3.5, vy: 0, inv: 0, cheer: 0, hurt: 0 },
     ground: [], presents: [], obstacles: [], pickups: [], fx: [],
-    nextGround: 14, nextPattern: 10, nextObs: 24, nextPick: 40,
+    nextGround: 14, nextPattern: 10, nextObs: 24, nextPick: 40, nextPyth: 90,
     events: [],
   }
 }
@@ -110,9 +166,9 @@ function spawnPresents(g) {
   for (let i = 0; i < n; i++) {
     const k = i / (n - 1)
     let y = baseY
-    if (kind === 'arc') y = baseY + 1.6 - Math.sin(k * Math.PI) * 2.2
-    if (kind === 'wave') y = baseY + Math.sin(k * Math.PI * 2) * 1.4
-    if (kind === 'dive') y = baseY + Math.sin(k * Math.PI) * 3.2
+    if (kind === 'arc') y = baseY + 1.6 - dsin(k * Math.PI) * 2.2
+    if (kind === 'wave') y = baseY + dsin(k * Math.PI * 2) * 1.4
+    if (kind === 'dive') y = baseY + dsin(k * Math.PI) * 3.2
     pts.push({ x: x0 + i * step, y })
   }
   // nunca dentro de uma casa/prédio: sobe o que estiver baixo demais
@@ -145,10 +201,22 @@ function spawnPickups(g) {
   const r = g.rand
   const x = g.nextPick
   const roll = r()
-  const kind = g.lives < MAX_LIVES && roll < 0.35 ? 'cane' : roll < 0.68 ? 'magnet' : 'star'
+  const k2 = r()
+  const kind = g.lives < MAX_LIVES && roll < 0.3 ? 'cane' : k2 < 0.25 ? 'magnet' : k2 < 0.5 ? 'star' : k2 < 0.75 ? 'shield' : 'turbo'
   const y = Math.max(1.2, Math.min(1.5 + r() * 4, skyline(g, x - 0.6, x + 0.6) - 1))
   g.pickups.push({ kind, x, y, ph: r() * 6, taken: false, takenT: 0 })
   g.nextPick = x + 28 + r() * 22
+}
+
+// ---- presente dourado da Pyth: raro e sempre arriscado (rente ao telhado mais alto do trecho, ou entre nuvens)
+function spawnPyth(g) {
+  if (g.dist + 30 < g.nextPyth) return
+  const r = g.rand
+  const x = g.nextPyth
+  const roof = skyline(g, x - 0.4, x + 0.4)
+  const y = roof < GROUND - 0.5 ? roof - 0.75 : 0.9 + r() * 0.6 // em cima do prédio, ou lá no alto
+  g.presents.push({ x, y: Math.max(0.9, y), gold: false, pyth: true, color: 0, ph: r() * 6, taken: false, takenT: 0, missed: false })
+  g.nextPyth = x + 110 + r() * 90
 }
 
 function overlap(ax, ay, aw, ah, bx, by, bw, bh) { return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by }
@@ -156,7 +224,13 @@ function fx(g, text, x, y, kind = 'good') { g.fx.push({ text, x, y, t: 0, kind }
 
 function hurt(g) {
   const s = g.sleigh
-  if (s.inv > 0 || g.status !== 'play') return
+  if (s.inv > 0 || g.status !== 'play' || g.turbo > 0) return
+  if (g.shield) { // o escudo segura uma batida
+    g.shield = false; s.inv = 1.2
+    g.events.push('shieldbreak')
+    fx(g, 'Shield!', sx(g) + 1, s.y - 0.4, 'perfect')
+    return
+  }
   g.lives -= 1; g.chain = 0
   s.inv = 1.6; s.hurt = 0.6
   g.events.push('hit')
@@ -170,11 +244,11 @@ export function step(g, input, dt) {
   if (g.status === 'over') { g.statusT += dt; stepFx(g, dt); return }
   const s = g.sleigh
   const before = g.dist
-  g.dist += g.speed * dt
-  g.score += Math.floor(g.dist) - Math.floor(before) // 1 ponto por casa voada
+  g.dist += g.speed * (g.turbo > 0 ? TURBO_SPEED : 1) * dt
+  g.score += (Math.floor(g.dist) - Math.floor(before)) * (g.turbo > 0 ? 3 : 1) // 1 ponto por casa voada (3 no turbo)
   const night = 1 + Math.floor(g.dist / NIGHT_LEN)
   if (night !== g.night) { g.night = night; g.speed = speedOf(night); g.events.push('night') }
-  spawnGround(g); spawnPresents(g); spawnHazards(g); spawnPickups(g)
+  spawnGround(g); spawnPresents(g); spawnHazards(g); spawnPickups(g); spawnPyth(g)
 
   // voo: ↑ sobe, ↓ desce, solto = desce bem devagar
   // dedo na tela (targetY): vai até a altura do dedo; senão, ↑ / ↓
@@ -187,22 +261,27 @@ export function step(g, input, dt) {
   if (s.y > MAX_Y) { s.y = MAX_Y; s.vy = 0 } // desliza na neve do chão
   s.inv = Math.max(0, s.inv - dt); s.cheer = Math.max(0, s.cheer - dt); s.hurt = Math.max(0, s.hurt - dt)
   g.star = Math.max(0, g.star - dt); g.magnet = Math.max(0, g.magnet - dt)
+  if (g.turbo > 0) { g.turbo = Math.max(0, g.turbo - dt); if (g.turbo === 0) { s.inv = Math.max(s.inv, 0.8); g.events.push('turbo_end') } }
 
   // trenó batendo em casas, prédios e obstáculos (caixa um pouco menor que o desenho: perdoa raspadinhas)
   const bx = sx(g) + 0.2, bw = SLEIGH.w - 0.4, by = s.y + 0.18, bh = SLEIGH.h - 0.28
   for (const it of g.ground) {
-    if (it.x > bx + bw || it.x + it.w < bx) continue
-    if (by + bh > topIn(it, bx, bx + bw) + 0.05) { hurt(g); s.vy = -7 }
+    if (it.x > bx + bw || it.x + it.w < bx) { closeCheck(g, it, bx); continue }
+    const gap = topIn(it, bx, bx + bw) + 0.05 - (by + bh)
+    if (gap < 0) { it.hit = true; hurt(g); if (!(g.turbo > 0)) s.vy = -7 }
+    else if (it.type !== 'deco') it.near = Math.min(it.near ?? 9, gap)
   }
   for (const o of g.obstacles) {
     o.x += o.vx * dt
-    if (o.kind === 'bird') o.y += Math.sin(g.t * 3 + o.ph) * dt * 0.9
+    if (o.kind === 'bird') o.y += dsin(g.t * 3 + o.ph) * dt * 0.9
     if (o.kind === 'rocket' && !o.boom) {
       o.y += o.vy * dt
       if (o.y <= o.boomY) { o.boom = true; o.boomT = 0; g.events.push('firework') }
     }
     if (o.kind === 'rocket' && o.boom) { o.boomT += dt; continue } // a explosão é só enfeite
-    if (overlap(bx, by, bw, bh, o.x, o.y, o.w, o.h)) hurt(g)
+    if (overlap(bx, by, bw, bh, o.x, o.y, o.w, o.h)) { o.hit = true; hurt(g) }
+    else if (o.x < bx + bw + 0.3 && o.x + o.w > bx - 0.3) o.near = Math.min(o.near ?? 9, Math.max(o.y - (by + bh), by - (o.y + o.h)))
+    closeCheck(g, o, bx)
   }
 
   // presentes: o ímã puxa os que estão perto; encostou, pegou
@@ -210,22 +289,25 @@ export function step(g, input, dt) {
   for (const p of g.presents) {
     if (p.taken) { p.takenT += dt; continue }
     if (g.magnet > 0) {
-      const dx = cx - p.x, dy = cy - p.y, d = Math.hypot(dx, dy)
+      const dx = cx - p.x, dy = cy - p.y, d = dist2(dx, dy)
       if (d < 4.5 && d > 0.01) { const pull = Math.min(d, (g.speed + 8) * dt); p.x += (dx / d) * pull; p.y += (dy / d) * pull }
     }
-    const py = p.y + Math.sin(g.t * 3 + p.ph) * 0.12
+    const py = p.y + dsin(g.t * 3 + p.ph) * 0.12
     if (overlap(bx - 0.1, by - 0.25, bw + 0.5, bh + 0.5, p.x - 0.3, py - 0.3, 0.6, 0.6)) {
       p.taken = true
       g.gifts += 1; g.chain += 1; g.bestChain = Math.max(g.bestChain, g.chain)
       if (p.gold) g.golden += 1
       const mult = multOf(g.chain)
-      let pts = (p.gold ? 50 : 10) * mult
+      if (p.pyth) g.pyth += 1
+      let pts = (p.pyth ? PYTH_PTS : p.gold ? 50 : 10) * mult
       if (g.star > 0) pts *= 2
       g.score += pts
       s.cheer = 0.35
-      fx(g, p.gold ? `GOLD! +${pts}` : `+${pts}`, p.x, py - 0.4, p.gold ? 'perfect' : 'good')
-      g.events.push(p.gold ? 'gold' : 'gift')
+      fx(g, p.pyth ? `PYTH GIFT! +${pts}` : p.gold ? `GOLD! +${pts}` : `+${pts}`, p.x, py - 0.4, p.gold || p.pyth ? 'perfect' : 'good')
+      g.events.push(p.pyth || p.gold ? 'gold' : 'gift')
       if (g.chain > 0 && g.chain % 5 === 0 && mult > 1) { fx(g, `x${mult}`, sx(g) + 1.2, s.y - 0.9, 'perfect'); g.events.push('combo') }
+    } else if (!p.missed && p.x < bx - 0.6 && p.pyth) {
+      p.missed = true // perder o presente da Pyth não zera a sequência
     } else if (!p.missed && p.x < bx - 0.6) {
       // deixou um presente pra trás: a sequência zera (não perde coração)
       p.missed = true
@@ -235,12 +317,14 @@ export function step(g, input, dt) {
   }
   for (const p of g.pickups) {
     if (p.taken) { p.takenT += dt; continue }
-    const py = p.y + Math.sin(g.t * 2.5 + p.ph) * 0.25
+    const py = p.y + dsin(g.t * 2.5 + p.ph) * 0.25
     if (overlap(bx, by, bw, bh, p.x - 0.45, py - 0.45, 0.9, 0.9)) {
       p.taken = true
       if (p.kind === 'cane') { g.lives = Math.min(MAX_LIVES, g.lives + 1); fx(g, '+1 heart', p.x, py - 0.5); g.events.push('heart') }
       if (p.kind === 'star') { g.star = 8; fx(g, 'Double points!', p.x, py - 0.5); g.events.push('star') }
       if (p.kind === 'magnet') { g.magnet = 8; fx(g, 'Gift magnet!', p.x, py - 0.5); g.events.push('magnet') }
+      if (p.kind === 'shield') { g.shield = true; fx(g, 'Shield on!', p.x, py - 0.5); g.events.push('shield') }
+      if (p.kind === 'turbo') { g.turbo = 3; fx(g, 'TURBO!', p.x, py - 0.5, 'perfect'); g.events.push('turbo') }
     }
   }
 
@@ -251,6 +335,17 @@ export function step(g, input, dt) {
   g.obstacles = g.obstacles.filter((o) => o.x + o.w > gone && !(o.kind === 'rocket' && o.boom && o.boomT > 1.4))
   g.pickups = g.pickups.filter((p) => p.x > gone && !(p.taken && p.takenT > 0.5))
   stepFx(g, dt)
+}
+
+// passou de um obstáculo/telhado raspando sem encostar: bônus (vale o multiplicador da sequência)
+function closeCheck(g, o, bx) {
+  if (o.done || o.x + o.w >= bx) return
+  o.done = true
+  if (o.hit || o.near == null || o.near > CLOSE_GAP || g.turbo > 0 || g.status !== 'play') return
+  const pts = CLOSE_PTS * multOf(g.chain)
+  g.score += pts; g.close += 1
+  fx(g, `Close call! +${pts}`, sx(g) + 1.2, g.sleigh.y - 0.7, 'perfect')
+  g.events.push('close')
 }
 
 function stepFx(g, dt) {

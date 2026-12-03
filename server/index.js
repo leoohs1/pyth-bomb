@@ -20,6 +20,8 @@ import { startDashDraws } from './dashDraws.js'
 import { startPolisPrices } from './polisPrices.js'
 import { matchInit, matchSnap } from '../src/pvp/engine/snapshot.js'
 import { STEP } from '../src/pvp/engine/constants.js'
+import { createHq } from './hq.js'
+import { startXmasEvent } from './xmasEvent.js'
 
 const PORT = Number(process.env.PORT) || 8787
 const ON_RAILWAY = !!process.env.RAILWAY_ENVIRONMENT
@@ -45,6 +47,7 @@ const pokerDraws = startPokerDraws({ entropy }) // sorteios prontos pro Pyth Pok
 // relógio das salas do Supabase (Hot Potato, Person, Song, Price, Poker): só no Railway, ou no computador com GAME_CLOCK=1
 const gameClock = ON_RAILWAY || process.env.GAME_CLOCK === '1' ? startGameClock({ ...supabaseConfig }) : { state: { on: false, lastError: 'only on Railway' } }
 const dashDraws = startDashDraws({ entropy }) // baús do Pyth Dash (ver dashDraws.js)
+const xmasEvent = startXmasEvent({ ...supabaseConfig }) // ranking semanal do Gift Rush (ver xmasEvent.js)
 // preços reais da Pyth pro Market do Pyth Polis, 1x por minuto (ver polisPrices.js): só no Railway, ou com POLIS_PRICES=1
 const polisPrices = ON_RAILWAY || process.env.POLIS_PRICES === '1' ? startPolisPrices() : { state: { on: false, reason: 'only on Railway' } }
 const userSocket = new Map()  // id do usuário -> socket (uma conexão por pessoa)
@@ -61,6 +64,8 @@ function newCode() {
 
 const send = (ws, obj) => { if (ws.readyState === 1) ws.send(typeof obj === 'string' ? obj : JSON.stringify(obj)) }
 const fail = (ws, error) => send(ws, { t: 'error', error })
+// PYTH HQ (jogo de dedução social): salas próprias, mensagens 'hq_*' (ver hq.js)
+const hq = createHq({ send, fail, clients: () => wss.clients, testBots: TEST_BOTS })
 
 function socketsOf(code) {
   const out = []
@@ -112,6 +117,7 @@ async function onMessage(ws, msg) {
     return
   }
   if (!pv.user) return fail(ws, 'Say hello first')
+  if (typeof msg.t === 'string' && msg.t.startsWith('hq_')) return hq.handle(ws, msg)
   const t = pv.code ? tournaments.get(pv.code) : null
 
   switch (msg.t) {
@@ -165,6 +171,7 @@ async function onMessage(ws, msg) {
 
 const server = http.createServer((req, res) => {
   if (dashDraws.handle(req, res)) return // /dash/run, /dash/chest, /dash/reveal (baús do Pyth Dash)
+  if (xmasEvent.handle(req, res)) return // /xmas/submit (ranking semanal do Gift Rush)
   // página simples pra saber se o servidor está de pé (o Railway usa pra checar a saúde)
   res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'access-control-allow-origin': '*' })
   const e = entropy.state
@@ -175,7 +182,7 @@ const server = http.createServer((req, res) => {
   const polis = !pp.on ? `off (${pp.reason})` : pp.lastError ? `error: ${pp.lastError}` : `${pp.kinds} feeds, ${pp.updates} updates`
   const gc = gameClock.state
   const clock = gc.on ? `on (${gc.rooms} rooms playing)` : gc.missing ? 'waiting for supabase/046' : gc.lastError ? `error: ${gc.lastError}` : 'off'
-  res.end(`Pyth Bomb PVP server ok · game clock ${clock} · ${tournaments.size} tournaments · ${wss.clients.size} connected · Entropy ${ent} · poker draws ${poker} · dash draws ${dashDraws.state.on ? `${dashDraws.state.ready} ready, ${dashDraws.state.made} made, ${dashDraws.state.runs} runs` : 'server only'} · polis prices ${polis} · loop lag ${lagShown} ms\n`)
+  res.end(`Pyth Bomb PVP server ok · game clock ${clock} · ${tournaments.size} tournaments · ${hq.count()} hq rooms · ${wss.clients.size} connected · Entropy ${ent} · poker draws ${poker} · dash draws ${dashDraws.state.on ? `${dashDraws.state.ready} ready, ${dashDraws.state.made} made, ${dashDraws.state.runs} runs` : 'server only'} · polis prices ${polis} · gift rush ${xmasEvent.state.on ? `${xmasEvent.state.checked} runs checked` : 'off (no XMAS_SECRET)'} · loop lag ${lagShown} ms\n`)
 })
 
 const wss = new WebSocketServer({
@@ -203,6 +210,7 @@ wss.on('connection', (ws) => {
     if (user && userSocket.get(user) === ws) {
       userSocket.delete(user)
       tournaments.get(code)?.setConnected(user, false, now)
+      hq.onClose(ws)
     }
   })
 })
@@ -246,6 +254,7 @@ setInterval(() => {
     now += STEP
     stepCount++
     for (const t of tournaments.values()) t.tick(now)
+    hq.tick(STEP, now)
     if (stepCount % SNAP_EVERY === 0) broadcastSnaps()
     if (stepCount % SUMMARY_EVERY === 0) broadcastSummaries()
   }
@@ -295,6 +304,7 @@ setInterval(() => {
     const idle = now - t.lastActive
     if ((t.status === 'done' && now - t.endedAt > 15 * 60) || idle > 10 * 60) tournaments.delete(code)
   }
+  hq.cleanup(now)
 }, 30_000)
 
 if (ON_RAILWAY) startKeepAlive(supabaseConfig) // só no Railway (no computador não precisa)

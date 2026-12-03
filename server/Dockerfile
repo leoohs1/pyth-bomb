@@ -15,6 +15,9 @@ COPY server/ ./server/
 COPY src/pvp/engine/ ./src/pvp/engine/
 COPY src/pvp/bracket.js ./src/pvp/bracket.js
 COPY src/dash/loot.js ./src/dash/loot.js
+COPY src/pvp/heroes.js ./src/pvp/heroes.js
+COPY src/hq/engine/ ./src/hq/engine/
+COPY src/xmas/engine.js src/xmas/artData.js ./src/xmas/
 
 ENV NODE_ENV=production
 CMD ["node", "server/index.js"]

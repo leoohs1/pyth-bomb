@@ -187,15 +187,23 @@ function roundRect(ctx, x, y, w, h, r) {
 function drawPresent(ctx, p, X, Y, ppt, g) {
   const x = X(p.x), y = Y(p.y + Math.sin(g.t * 3 + p.ph) * 0.12)
   if (x < -ppt || x > ctx.canvas.width + ppt) return
-  const img = A(p.gold ? 'gift-gold' : `gift-${(p.color % 3) + 1}`)
+  const img = A(p.gold || p.pyth ? 'gift-gold' : `gift-${(p.color % 3) + 1}`)
   ctx.save()
   if (p.taken) { const k = p.takenT / 0.4; ctx.globalAlpha = Math.max(0, 1 - k); ctx.translate(x, y - k * ppt * 0.5); ctx.scale(1 + k, 1 + k); ctx.translate(-x, -y) }
-  const gr = ppt * (p.gold ? 0.8 : 0.55)
+  const gr = ppt * (p.pyth ? 1.15 + Math.sin(g.t * 6) * 0.12 : p.gold ? 0.8 : 0.55)
   const gl = ctx.createRadialGradient(x, y, 0, x, y, gr)
-  gl.addColorStop(0, p.gold ? 'rgba(255,216,77,0.6)' : 'rgba(255,255,255,0.3)'); gl.addColorStop(1, 'rgba(255,255,255,0)')
+  gl.addColorStop(0, p.pyth ? 'rgba(160,110,255,0.75)' : p.gold ? 'rgba(255,216,77,0.6)' : 'rgba(255,255,255,0.3)'); gl.addColorStop(1, 'rgba(255,255,255,0)')
   ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, y, gr, 0, Math.PI * 2); ctx.fill()
   ctx.translate(x, y); ctx.rotate(Math.sin(g.t * 2 + p.ph) * 0.12)
-  if (img) spr(ctx, img, 0, 0, ppt)
+  if (img) spr(ctx, img, 0, 0, ppt, p.pyth ? 1.25 : 1)
+  if (p.pyth) { // presente da Pyth: maior, brilho roxo e o "P" da Pyth na frente
+    const r = ppt * 0.24
+    ctx.fillStyle = '#7142cf'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, ppt * 0.05)
+    ctx.beginPath(); ctx.arc(0, ppt * 0.08, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+    ctx.fillStyle = '#fff'; ctx.font = `${Math.round(ppt * 0.28)}px 'Press Start 2P', monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.fillText('P', ppt * 0.015, ppt * 0.1)
+    for (let i = 0; i < 6; i++) { const a = -g.t * 2.5 + i * Math.PI / 3; drawStar(ctx, Math.cos(a) * ppt * 0.75, Math.sin(a) * ppt * 0.75, ppt * 0.08, i % 2 ? '#e6dafe' : '#ffd84d') }
+  }
   if (p.gold) for (let i = 0; i < 4; i++) { const a = g.t * 2 + i * Math.PI / 2; drawStar(ctx, Math.cos(a) * ppt * 0.5, Math.sin(a) * ppt * 0.5, ppt * 0.07, '#fff6c0') }
   ctx.restore()
 }
@@ -205,10 +213,36 @@ function drawPickup(ctx, p, X, Y, ppt, g) {
   ctx.save()
   if (p.taken) { ctx.globalAlpha = Math.max(0, 1 - p.takenT * 2); ctx.translate(x, y); ctx.scale(1 + p.takenT * 2, 1 + p.takenT * 2); ctx.translate(-x, -y) }
   const gl = ctx.createRadialGradient(x, y, 0, x, y, ppt * 0.75)
-  gl.addColorStop(0, p.kind === 'star' ? 'rgba(255,216,77,0.6)' : p.kind === 'magnet' ? 'rgba(255,120,120,0.5)' : 'rgba(255,255,255,0.4)'); gl.addColorStop(1, 'rgba(255,255,255,0)')
+  const glow = { star: 'rgba(255,216,77,0.6)', magnet: 'rgba(255,120,120,0.5)', shield: 'rgba(110,200,255,0.6)', turbo: 'rgba(255,150,60,0.6)' }[p.kind] || 'rgba(255,255,255,0.4)'
+  gl.addColorStop(0, glow); gl.addColorStop(1, 'rgba(255,255,255,0)')
   ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, y, ppt * 0.75, 0, Math.PI * 2); ctx.fill()
-  const img = A(p.kind)
-  if (img) spr(ctx, img, x, y, ppt, 1 + Math.sin(g.t * 5 + p.ph) * 0.05)
+  const k = 1 + Math.sin(g.t * 5 + p.ph) * 0.05
+  if (p.kind === 'shield') drawShieldIcon(ctx, x, y, ppt * 0.4 * k)
+  else if (p.kind === 'turbo') drawTurboIcon(ctx, x, y, ppt * 0.4 * k, g.t)
+  else { const img = A(p.kind); if (img) spr(ctx, img, x, y, ppt, k) }
+  ctx.restore()
+}
+
+// escudo (azul, com a cruz branca) e turbo (foguetinho laranja com chama) — desenhados em código
+export function drawShieldIcon(ctx, x, y, r) {
+  ctx.save(); ctx.translate(x, y)
+  ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(r * 0.9, -r * 0.9, r * 0.9, -r * 0.55)
+  ctx.quadraticCurveTo(r * 0.9, r * 0.45, 0, r); ctx.quadraticCurveTo(-r * 0.9, r * 0.45, -r * 0.9, -r * 0.55)
+  ctx.quadraticCurveTo(-r * 0.9, -r * 0.9, 0, -r); ctx.closePath()
+  ctx.fillStyle = '#3d9bff'; ctx.fill(); ctx.lineWidth = Math.max(2, r * 0.16); ctx.strokeStyle = '#ffffff'; ctx.stroke()
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(-r * 0.12, -r * 0.55, r * 0.24, r * 1.1); ctx.fillRect(-r * 0.45, -r * 0.2, r * 0.9, r * 0.24)
+  ctx.restore()
+}
+export function drawTurboIcon(ctx, x, y, r, t) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-0.6)
+  ctx.fillStyle = t % 0.2 < 0.1 ? '#ffd84d' : '#ff7a2e' // chama
+  ctx.beginPath(); ctx.moveTo(-r * 0.3, r * 0.6); ctx.lineTo(0, r * (1.2 + (t * 10 % 1) * 0.25)); ctx.lineTo(r * 0.3, r * 0.6); ctx.fill()
+  ctx.fillStyle = '#f2f4ff'; ctx.strokeStyle = '#ffffff'
+  ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(r * 0.45, -r * 0.4, r * 0.35, r * 0.65); ctx.lineTo(-r * 0.35, r * 0.65); ctx.quadraticCurveTo(-r * 0.45, -r * 0.4, 0, -r); ctx.fill()
+  ctx.fillStyle = '#ff5a3c'
+  ctx.beginPath(); ctx.moveTo(-r * 0.35, r * 0.2); ctx.lineTo(-r * 0.7, r * 0.75); ctx.lineTo(-r * 0.3, r * 0.65); ctx.fill()
+  ctx.beginPath(); ctx.moveTo(r * 0.35, r * 0.2); ctx.lineTo(r * 0.7, r * 0.75); ctx.lineTo(r * 0.3, r * 0.65); ctx.fill()
+  ctx.fillStyle = '#3d9bff'; ctx.beginPath(); ctx.arc(0, -r * 0.25, r * 0.2, 0, Math.PI * 2); ctx.fill()
   ctx.restore()
 }
 
@@ -300,6 +334,26 @@ function drawSleigh(ctx, g, x, y, ppt) {
     ctx.globalAlpha = g.magnet < 2 ? 0.25 + 0.25 * Math.sin(g.t * 20) : 0.45
     ctx.strokeStyle = '#ff7a7a'; ctx.lineWidth = Math.max(2, ppt * 0.06); ctx.setLineDash([ppt * 0.2, ppt * 0.14])
     ctx.beginPath(); ctx.arc(x + W / 2, y + H / 2, r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([])
+    ctx.globalAlpha = 1
+  }
+  if (g.shield) { // bolha azul em volta do trenó
+    const r = ppt * (1.45 + Math.sin(g.t * 4) * 0.05)
+    const bg = ctx.createRadialGradient(x + W / 2, y + H / 2, r * 0.6, x + W / 2, y + H / 2, r)
+    bg.addColorStop(0, 'rgba(110,200,255,0)'); bg.addColorStop(1, 'rgba(110,200,255,0.35)')
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(x + W / 2, y + H / 2, r, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = 'rgba(190,235,255,0.8)'; ctx.lineWidth = Math.max(2, ppt * 0.05)
+    ctx.beginPath(); ctx.arc(x + W / 2, y + H / 2, r, 0, Math.PI * 2); ctx.stroke()
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(x + W / 2, y + H / 2, r * 0.8, -2.4, -1.6); ctx.stroke()
+  }
+  if (g.turbo > 0) { // riscos de velocidade e chama atrás
+    ctx.globalAlpha = g.turbo < 0.8 ? 0.4 + 0.4 * Math.sin(g.t * 30) : 0.85
+    for (let i = 0; i < 9; i++) {
+      const k = (g.t * 4 + i * 0.37) % 1
+      ctx.fillStyle = i % 3 ? '#ffffff' : '#ffb347'
+      ctx.fillRect(Math.round(x - ppt * (0.6 + k * 3.5)), Math.round(y + H * (0.1 + ((i * 0.29) % 1) * 0.9)), Math.round(ppt * (0.9 - k * 0.6)), Math.max(2, Math.round(ppt * 0.05)))
+    }
+    ctx.fillStyle = Math.floor(g.t * 20) % 2 ? '#ffd84d' : '#ff7a2e'
+    ctx.beginPath(); ctx.moveTo(x - ppt * 0.2, y + H * 0.45); ctx.lineTo(x - ppt * (1.1 + Math.sin(g.t * 40) * 0.2), y + H * 0.7); ctx.lineTo(x - ppt * 0.2, y + H * 0.95); ctx.fill()
     ctx.globalAlpha = 1
   }
   if (g.star > 0) {
