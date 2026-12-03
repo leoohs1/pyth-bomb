@@ -96,7 +96,7 @@ function XmasMenu({ best, onStart, acct, setAcct }) {
           </div>
           <button type="button" className="xm-btn xm-btn-go" onClick={onStart}>▶ Play</button>
           <p className="xm-keys">{TOUCH ? 'Hold ▲ ▼ to fly, or drag your finger on the game' : '↑ ↓ or W S to fly (Space = up) · Esc = menu'}</p>
-          {best > 0 && <p className="xm-best">🏆 Your best: <b>{best.toLocaleString('en-US')}</b></p>}
+          {!acct && best > 0 && <p className="xm-best">🏆 Your best: <b>{best.toLocaleString('en-US')}</b></p>}
         </div>
         <WeeklyCard acct={acct} setAcct={setAcct} />
       </div>
@@ -304,7 +304,8 @@ function XmasPlay({ best, acct, setAcct, onOver, onAgain, onMenu }) {
     onPointerUp: () => { input.current.target = null },
     onPointerCancel: () => { input.current.target = null },
   }
-  const newBest = hud?.over && hud.score > 0 && hud.score >= best
+  // com nick: "New best!" = bateu o recorde DA SEMANA (o ranking diz); sem nick: o recorde guardado no aparelho
+  const newBest = hud?.over && hud.score > 0 && (acct ? rank?.state === 'done' && !!rank.data?.new_best : hud.score >= best)
 
   return (
     <div className={`xm-play${TOUCH ? ' is-touch' : ''}`}>
@@ -342,7 +343,7 @@ function XmasPlay({ best, acct, setAcct, onOver, onAgain, onMenu }) {
             </div>
             {(hud.pyth > 0 || hud.close > 0) && <p className="xm-result-extra">{hud.pyth > 0 && <span>💜 {hud.pyth} Pyth gift{hud.pyth > 1 ? 's' : ''}</span>}{hud.close > 0 && <span>⚡ {hud.close} close call{hud.close > 1 ? 's' : ''}</span>}</p>}
             <RankBox rank={rank} acct={acct} score={hud.score} />
-            {!newBest && best > 0 && <p className="xm-result-best">🏆 Your best: {best.toLocaleString('en-US')}</p>}
+            {!acct && !newBest && best > 0 && <p className="xm-result-best">🏆 Your best: {best.toLocaleString('en-US')}</p>}
             <div className="xm-result-btns">
               <button type="button" className="xm-btn xm-btn-go" onClick={onAgain}>↻ Play again</button>
               <button type="button" className="xm-btn" onClick={onMenu}>Menu</button>
