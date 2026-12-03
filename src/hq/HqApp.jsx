@@ -6,7 +6,7 @@ import { supabase, ensureSession } from '../supabaseClient'
 import { loadNickname, saveNickname } from '../roomStorage'
 import { connectPvp } from '../pvp/net.js'
 import { HEROES } from '../pvp/heroes.js'
-import { play, unlock } from '../sound.js'
+import { play, unlock, setSoundTheme, HQ_SOUNDS } from '../sound.js'
 import { C, slide } from './engine/rules.js'
 import { STATIONS, VENTS, FIX, ALERT, TASK_TYPES, roomAt, stationById, ventById } from './engine/map.js'
 import { drawWorld, drawMinimap } from './render.js'
@@ -105,7 +105,26 @@ function Stick({ out }) {
   )
 }
 
+// só no computador (npm run dev): /hq?sounds mostra um botão pra cada som do HQ, pra ouvir e aprovar
+function SoundBoard() {
+  useEffect(() => { setSoundTheme('hq'); return () => setSoundTheme(null) }, [])
+  const label = { hq_role_crew: 'Start: you are a hero', hq_role_marine: 'Start: you are a Red Marine', hq_unplug: 'Marine unplugs someone', hq_unplugged: 'You got unplugged', hq_meeting: 'Alert button (meeting)', hq_report: 'Unplugged hero found', hq_vote_open: 'Voting opens', hq_vote_tick: 'Last 5 s of voting', hq_vote_cast: 'You voted', hq_eject: 'Someone is ejected', hq_eject_marine: '...and was a Marine', hq_eject_crew: '...and was a hero', hq_no_eject: 'Nobody ejected', hq_sab_lights: 'Sabotage: lights out', hq_alarm: 'Sabotage: stale prices alarm', hq_fixed: 'Sabotage fixed', hq_task: 'Task done', hq_vent: 'Duct', hq_win: 'Your side wins', hq_lose: 'Your side loses' }
+  return (
+    <div className="hq-page" style={{ display: "block", padding: 24, overflow: "auto", height: "100dvh" }}>
+      <h2>PYTH HQ sounds</h2>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10, maxWidth: 1000 }}>
+        {HQ_SOUNDS.map((n) => <button key={n} className="hq-btn" onClick={() => { unlock(); play(n) }}>▶ {label[n] || n}</button>)}
+      </div>
+    </div>
+  )
+}
+
 export default function HqApp() {
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('sounds')) return <SoundBoard />
+  return <HqGame />
+}
+
+function HqGame() {
   const [status, setStatus] = useState('connecting')
   const [hello, setHello] = useState(null)
   const [room, setRoom] = useState(null)
@@ -142,7 +161,7 @@ export default function HqApp() {
   const send = useCallback((o) => net.current?.send(o), [])
   const showToast = useCallback((t) => { setToast(t); clearTimeout(showToast.tm); showToast.tm = setTimeout(() => setToast(null), 3500) }, [])
 
-  useEffect(() => { loadSprites() }, [])
+  useEffect(() => { loadSprites(); setSoundTheme('hq'); return () => setSoundTheme(null) }, [])
   // só no computador (teste): window.__hq pra dirigir o boneco pelo console
   useEffect(() => { if (import.meta.env.DEV) window.__hq = { L: L.current, snap: () => snapRef.current, send, keys: keys.current, act: (k, a) => doActionRef.current?.(k, a) } })
   useEffect(() => { rosterRef.current = new Map((room?.players || []).map((p) => [p.id, p])) }, [room])
@@ -208,27 +227,42 @@ export default function HqApp() {
         L.current.tp = -1; L.current.others.clear()
         setModal(null)
         setFlash({ k: 'start', role: e.role, mates: e.mates || [], until: Date.now() + 3800 })
-        play('get_ready')
+        play(e.role === 'marine' ? 'hq_role_marine' : 'hq_role_crew')
         return
       case 'killed':
         setModal(null)
         setFlash({ k: 'killed', by: e.by, until: Date.now() + 4200 })
-        play('eliminated')
+        play('hq_unplugged')
         return
-      case 'kill': play('solo_hit'); return
+      case 'kill': play('hq_unplug'); return
       case 'meeting':
         setModal(null); setSabMenu(false)
         setFlash({ k: 'meeting', by: e.by, body: e.body, until: Date.now() + 2200 })
-        play('danger_up', { level: 4 })
+        play(e.body ? 'hq_report' : 'hq_meeting')
         return
-      case 'vote_open': play('countdown'); return
-      case 'eject': play('reveal'); return
-      case 'over': play(e.winner === infoRef.current?.role ? 'solo_clear' : 'eliminated'); return
-      case 'sab': play('danger_up', { level: 3 }); return
-      case 'fixed': play('solo_pickup'); if (modalRef.current?.panel) setModal(null); return
+      case 'vote_open': play('hq_vote_open'); return
+      case 'eject':
+        if (!e.id) { play('hq_no_eject'); return }
+        play('hq_eject')
+        setTimeout(() => play(e.marine ? 'hq_eject_marine' : 'hq_eject_crew'), 1500)
+        return
+      case 'over': play(e.winner === infoRef.current?.role ? 'hq_win' : 'hq_lose'); return
+      case 'sab': play(e.kind === 'lights' ? 'hq_sab_lights' : 'hq_alarm'); return
+      case 'fixed': play('hq_fixed'); if (modalRef.current?.panel) setModal(null); return
       default:
     }
   }
+
+  // sabotagem dos preços: o alarme repete até alguém consertar (ou a partida sair do jogo)
+  const staleOn = hud.sab?.k === 'stale' && hud.ph === 'play'
+  useEffect(() => {
+    if (!staleOn) return
+    const t = setInterval(() => play('hq_alarm'), 1600)
+    return () => clearInterval(t)
+  }, [staleOn])
+  // votação: tique a cada segundo nos últimos 5 s
+  const voteLeft = phaseSnap?.mt?.stage === 'vote' ? phaseSnap.mt.left : null
+  useEffect(() => { if (voteLeft != null && voteLeft <= 5 && voteLeft > 0) play('hq_vote_tick') }, [voteLeft])
 
   // apaga a tela rápida quando o tempo dela acaba
   useEffect(() => {
@@ -313,6 +347,7 @@ export default function HqApp() {
     else if (kind === 'kill' && a.kill?.target && !a.kill.cd) { pushPos(); send({ t: 'hq_kill', id: a.kill.target.id }) }
     else if (kind === 'vent' && a.vent) {
       if (a.vent.inside) { if (arg) send({ t: 'hq_vent', op: 'to', to: arg }); else send({ t: 'hq_vent', op: 'out' }) } else { pushPos(); send({ t: 'hq_vent', op: 'in' }) }
+      play('hq_vent')
     }
   }
 
@@ -336,7 +371,7 @@ export default function HqApp() {
     const wait = Math.max(0, min - (performance.now() - m.at) + 120)
     setTimeout(() => {
       send({ t: 'hq_done', st: m.st })
-      if (infoRef.current?.role === 'crew') play('correct')
+      if (infoRef.current?.role === 'crew') play('hq_task')
       setModal((cur) => (cur === m ? null : cur))
     }, wait)
   }, [send])
@@ -614,8 +649,8 @@ export default function HqApp() {
             </div>
             {alive && ps.mt.stage === 'vote' && ps.mt.mine === undefined && (
               <div className="hq-row">
-                <button className="hq-btn primary" disabled={!vote} onClick={() => { send({ t: 'hq_vote', id: vote }); play('lock_in') }}>Vote {vote ? pName(vote) : ''}</button>
-                <button className="hq-btn" onClick={() => { send({ t: 'hq_vote', id: 'skip' }); play('lock_in') }}>Skip vote</button>
+                <button className="hq-btn primary" disabled={!vote} onClick={() => { send({ t: 'hq_vote', id: vote }); play('hq_vote_cast') }}>Vote {vote ? pName(vote) : ''}</button>
+                <button className="hq-btn" onClick={() => { send({ t: 'hq_vote', id: 'skip' }); play('hq_vote_cast') }}>Skip vote</button>
               </div>
             )}
             {ps.mt.mine !== undefined && <p className="hq-dim">You voted {ps.mt.mine === 'skip' ? 'to skip' : `for ${pName(ps.mt.mine)}`}.</p>}

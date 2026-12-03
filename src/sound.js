@@ -60,7 +60,30 @@ export const SOLO_SOUNDS = [
   'solo_dead',        // morreu (vai tentar de novo)
   'solo_gameover',    // acabaram as vidas
 ]
-const namesOfTheme = () => (theme === 'solo' ? SOLO_SOUNDS : SOUNDS)
+// Sons do PYTH HQ (dedução social). Arquivos: public/sounds/hq/<nome>.mp3; sem o arquivo, toca a versão sintetizada.
+export const HQ_SOUNDS = [
+  'hq_role_crew',    // começou: você é herói (acorde brilhante subindo)
+  'hq_role_marine',  // começou: você é Marine Vermelho (metais graves e sombrios)
+  'hq_unplug',       // (Marine) desplugou alguém: estalo de cabo + faísca
+  'hq_unplugged',    // (vítima) fui desplugado: energia caindo + baque
+  'hq_meeting',      // botão de alerta: sirene de duas notas
+  'hq_report',       // achou alguém desplugado: batida de susto + sirene
+  'hq_vote_open',    // abriu a votação: carrilhão
+  'hq_vote_tick',    // últimos 5 s da votação: tique
+  'hq_vote_cast',    // votei: clique de urna
+  'hq_eject',        // alguém foi expulso: whoosh caindo
+  'hq_eject_marine', // ...e era Marine: revelação vitoriosa
+  'hq_eject_crew',   // ...e era herói: notas tristes
+  'hq_no_eject',     // ninguém saiu (empate/pulou): dois bipes neutros
+  'hq_sab_lights',   // sabotagem: luzes caindo (tchum + zumbido)
+  'hq_alarm',        // sabotagem dos preços: alarme repetindo enquanto não consertam
+  'hq_fixed',        // consertaram: energia voltando
+  'hq_task',         // terminei uma tarefa
+  'hq_vent',         // entrou/saiu/andou pelo duto: chapa de metal
+  'hq_win',          // meu lado venceu
+  'hq_lose',         // meu lado perdeu
+]
+const namesOfTheme = () => (theme === 'solo' ? SOLO_SOUNDS : theme === 'hq' ? HQ_SOUNDS : SOUNDS)
 
 // Cada modo pode ter os próprios sons: com setSoundTheme('price'), o jogo procura primeiro
 // public/sounds/price/<nome>.mp3 e, se não tiver, usa public/sounds/<nome>.mp3 (e por último
@@ -357,6 +380,90 @@ Object.assign(SYNTH, {
   },
   solo_dead: () => chip([392, 330, 262, 196], { step: 0.14, dur: 0.2, gain: 0.14 }),
   solo_gameover: () => chip([262, 247, 233, 220, 196, 165, 131], { step: 0.16, dur: 0.24, gain: 0.14 }),
+})
+
+// PYTH HQ (provisórios, originais: só ondas e ruído do Web Audio)
+Object.assign(SYNTH, {
+  hq_role_crew: () => {
+    ;[392, 494, 587, 784].forEach((f, i) => tone({ type: 'triangle', f0: f, dur: 0.5, gain: 0.18, at: i * 0.09 }))
+    tone({ type: 'sine', f0: 1568, dur: 0.6, gain: 0.06, at: 0.36 })
+    swish({ f0: 2000, f1: 6000, q: 0.8, dur: 0.6, gain: 0.08, at: 0.3 })
+  },
+  hq_role_marine: () => {
+    tone({ type: 'sawtooth', f0: 110, f1: 104, dur: 1.2, gain: 0.16 })
+    tone({ type: 'sawtooth', f0: 131, f1: 123, dur: 1.2, gain: 0.12, at: 0.05 })
+    tone({ type: 'sine', f0: 55, f1: 41, dur: 1.4, gain: 0.5 })
+    tone({ type: 'square', f0: 156, f1: 147, dur: 0.6, gain: 0.07, at: 0.7 })
+    swish({ type: 'lowpass', f0: 900, f1: 120, q: 0.7, dur: 1.2, gain: 0.25 })
+  },
+  hq_unplug: () => {
+    tone({ type: 'square', f0: 1800, f1: 300, dur: 0.07, gain: 0.18 })
+    swish({ type: 'highpass', f0: 3000, f1: 8000, q: 0.7, dur: 0.18, gain: 0.3 })
+    tone({ type: 'sine', f0: 140, f1: 45, dur: 0.3, gain: 0.6, at: 0.03 })
+    chip([3200, 2400, 3600], { type: 'square', step: 0.03, dur: 0.025, gain: 0.05, at: 0.12 })
+  },
+  hq_unplugged: () => {
+    tone({ type: 'sawtooth', f0: 600, f1: 40, dur: 1.1, gain: 0.18 })
+    tone({ type: 'sine', f0: 300, f1: 30, dur: 1.1, gain: 0.25 })
+    tone({ type: 'sine', f0: 70, f1: 30, dur: 0.5, gain: 0.8, at: 1.0 })
+    swish({ type: 'lowpass', f0: 1500, f1: 80, q: 0.7, dur: 0.5, gain: 0.3, at: 1.0 })
+  },
+  hq_meeting: () => {
+    for (let i = 0; i < 3; i++) {
+      tone({ type: 'square', f0: 880, dur: 0.22, gain: 0.13, at: i * 0.5 })
+      tone({ type: 'square', f0: 659, dur: 0.22, gain: 0.13, at: i * 0.5 + 0.25 })
+    }
+    tone({ type: 'sine', f0: 110, f1: 80, dur: 1.5, gain: 0.3 })
+  },
+  hq_report: () => {
+    tone({ type: 'sine', f0: 90, f1: 35, dur: 0.5, gain: 0.9 })
+    swish({ type: 'lowpass', f0: 3000, f1: 200, q: 0.7, dur: 0.4, gain: 0.4 })
+    tone({ type: 'sawtooth', f0: 622, f1: 587, dur: 0.5, gain: 0.12, at: 0.05 })
+    for (let i = 0; i < 2; i++) {
+      tone({ type: 'square', f0: 880, dur: 0.22, gain: 0.12, at: 0.6 + i * 0.5 })
+      tone({ type: 'square', f0: 659, dur: 0.22, gain: 0.12, at: 0.85 + i * 0.5 })
+    }
+  },
+  hq_vote_open: () => [784, 988, 1175].forEach((f, i) => { tone({ type: 'sine', f0: f, dur: 0.7, gain: 0.16, at: i * 0.16 }); tone({ type: 'sine', f0: f * 2, dur: 0.4, gain: 0.04, at: i * 0.16 }) }),
+  hq_vote_tick: () => { tone({ type: 'square', f0: 1400, dur: 0.035, gain: 0.08 }); tone({ type: 'sine', f0: 700, dur: 0.06, gain: 0.12 }) },
+  hq_vote_cast: () => { swish({ f0: 1200, f1: 400, q: 2, dur: 0.12, gain: 0.25 }); tone({ type: 'sine', f0: 160, f1: 90, dur: 0.12, gain: 0.5, at: 0.08 }) },
+  hq_eject: () => { swish({ f0: 3000, f1: 200, q: 1.2, dur: 1.4, gain: 0.3 }); tone({ type: 'triangle', f0: 880, f1: 110, dur: 1.4, gain: 0.18 }) },
+  hq_eject_marine: () => {
+    chip([523, 659, 784], { type: 'square', step: 0.1, dur: 0.12, gain: 0.11 })
+    ;[523, 659, 784, 1047].forEach((f) => tone({ type: 'square', f0: f, dur: 0.8, gain: 0.06, at: 0.32 }))
+    tone({ type: 'triangle', f0: 131, dur: 0.8, gain: 0.3, at: 0.32 })
+  },
+  hq_eject_crew: () => chip([494, 466, 440, 349], { type: 'triangle', step: 0.28, dur: 0.38, gain: 0.2 }),
+  hq_no_eject: () => { tone({ type: 'sine', f0: 660, dur: 0.18, gain: 0.18 }); tone({ type: 'sine', f0: 660, dur: 0.25, gain: 0.18, at: 0.25 }) },
+  hq_sab_lights: () => {
+    tone({ type: 'sine', f0: 120, f1: 40, dur: 0.4, gain: 0.8 })
+    swish({ type: 'lowpass', f0: 2500, f1: 100, q: 0.7, dur: 0.35, gain: 0.35 })
+    tone({ type: 'sawtooth', f0: 60, dur: 1.2, gain: 0.06, at: 0.3 })
+    tone({ type: 'sawtooth', f0: 120, dur: 1.2, gain: 0.03, at: 0.3 })
+  },
+  hq_alarm: () => { tone({ type: 'square', f0: 988, f1: 740, dur: 0.35, gain: 0.1 }); tone({ type: 'square', f0: 988, f1: 740, dur: 0.35, gain: 0.1, at: 0.42 }) },
+  hq_fixed: () => {
+    tone({ type: 'sawtooth', f0: 50, f1: 400, dur: 0.6, gain: 0.08 })
+    tone({ type: 'sine', f0: 100, f1: 800, dur: 0.6, gain: 0.12 })
+    chip([784, 1047, 1319], { type: 'triangle', step: 0.07, dur: 0.15, gain: 0.14, at: 0.55 })
+  },
+  hq_task: () => { chip([880, 1175, 1760], { type: 'triangle', step: 0.06, dur: 0.14, gain: 0.16 }); tone({ type: 'sine', f0: 3520, dur: 0.2, gain: 0.03, at: 0.12 }) },
+  hq_vent: () => {
+    tone({ type: 'square', f0: 220, f1: 180, dur: 0.08, gain: 0.12 })
+    swish({ type: 'bandpass', f0: 900, f1: 600, q: 8, dur: 0.35, gain: 0.35 })
+    swish({ type: 'bandpass', f0: 1700, f1: 1500, q: 12, dur: 0.25, gain: 0.2, at: 0.02 })
+    tone({ type: 'sine', f0: 90, f1: 60, dur: 0.15, gain: 0.5 })
+  },
+  hq_win: () => {
+    chip([523, 659, 784, 1047, 1319], { type: 'square', step: 0.09, dur: 0.11, gain: 0.11 })
+    ;[523, 659, 784, 1047].forEach((f) => tone({ type: 'square', f0: f, dur: 1.3, gain: 0.06, at: 0.5 }))
+    tone({ type: 'triangle', f0: 131, dur: 1.3, gain: 0.3, at: 0.5 })
+    swish({ type: 'bandpass', f0: 8000, f1: 3000, q: 0.6, dur: 1.2, gain: 0.1, at: 0.5 })
+  },
+  hq_lose: () => {
+    chip([392, 370, 349, 330], { type: 'square', step: 0.3, dur: 0.32, gain: 0.1 })
+    tone({ type: 'triangle', f0: 98, f1: 82, dur: 1.4, gain: 0.3, at: 0.9 })
+  },
 })
 
 export function play(name, opts = {}) {

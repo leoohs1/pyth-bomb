@@ -43,7 +43,7 @@ function buildMap() {
       x.drawImage(tile, tx * TP, ty * TP, TP, TP)
       if (r && DARKEN[r.id]) { x.fillStyle = `rgba(8,10,30,${DARKEN[r.id]})`; x.fillRect(tx * TP, ty * TP, TP, TP) }
     } else {
-      const [a, b] = r ? ROOM_COLORS[r.id] : ['#262a3f', '#2b2f46']
+      const [a, b] = r ? ['#2c2f4a', '#31344f'] : ['#262a3f', '#2b2f46'] // a arte ainda não chegou: xadrez simples
       x.fillStyle = (tx + ty) % 2 ? a : b
       x.fillRect(tx * TP, ty * TP, TP, TP)
     }
