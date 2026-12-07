@@ -1,0 +1,30 @@
+/* cartão da roleta (src/raffle/RaffleBox.jsx) — aparece por cima do mapa do Solo */
+.rf-box {
+  width: min(500px, calc(100vw - 24px)); box-sizing: border-box; margin: 0 auto 10px; padding: 9px 12px 8px; text-align: left;
+  font-family: Inter, system-ui, sans-serif; letter-spacing: 0;
+  border-radius: 12px; background: rgba(18, 10, 6, 0.86); border: 2px solid #e8b04a;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); color: #fbeedd; font-size: 13px; line-height: 1.35;
+}
+.rf-box.is-in { border-color: #6be38f; }
+.rf-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 6px; flex-wrap: wrap; }
+.rf-head span { font: 400 12px/1.2 'Press Start 2P', monospace; color: #ffd166; text-shadow: 0 2px 0 #3a1d00; }
+.rf-head small { color: #e8cfa6; font-size: 12px; }
+.rf-text { margin: 0 0 6px; }
+.rf-warn { color: #ffcf8a; }
+.rf-in { margin: 2px 0 6px; color: #b9f5c9; font-size: 14px; }
+.rf-signin { margin: 0 0 4px; }
+.rf-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.rf-row input {
+  flex: 1 1 110px; min-width: 0; padding: 8px 9px; border-radius: 8px; border: 2px solid rgba(232, 176, 74, 0.55);
+  background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 16px;
+}
+.rf-row input:focus { outline: none; border-color: #ffd166; }
+.rf-btn {
+  padding: 8px 14px; border-radius: 8px; border: 2px solid #ffd166; background: linear-gradient(#d62839, #9d0f1e);
+  color: #fff; font: 400 11px 'Press Start 2P', monospace; cursor: pointer;
+}
+.rf-btn:disabled { opacity: 0.5; cursor: default; }
+.rf-err { margin: 6px 0 0; color: #ff9a9a; }
+.rf-note { margin: 6px 0 0; font-size: 11.5px; color: #c9b08a; }
+.rf-foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 4px 0 0; font-size: 12px; color: #d9c3a0; }
+.rf-link { background: none; border: 0; padding: 0; color: #ffd166; text-decoration: underline; cursor: pointer; font: inherit; }

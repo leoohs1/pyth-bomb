@@ -4,6 +4,7 @@ import { FLOOR, WALL, BLOCK, FLAME_TIME, BURN_TIME, FUSE_TIME, ITEM_LIFE, ITEM_B
 import { doorOpen, chestNear } from './game.js'
 import { BOSS } from './boss.js'
 import { hullWallOf, borderWallOf } from './wallmix.js'
+import { SOLO_XMAS, drawXmasDecor, drawHeroHat } from './xmasDecor.js' // Natal: pisca-pisca, guirlandas e gorro (só desenho)
 import { sprite, tileSprite, tinted, hueShifted, floorTile, wallVariants, leakFrames, bossFrames, holeFrames, warnFrames, jetFrames, walkFrames, playerCanFlip, isPixel, PX_TILE, RIGS } from './sprites.js'
 import { drawAmbient, drawParticles } from './fx.js'
 
@@ -362,6 +363,7 @@ export function draw(ctx, s, tilePx, dpr) {
   ctx.fillRect(0, 0, level.cols, level.rows)
   drawWarmLight(ctx, level.cols, level.rows)
   drawAmbient(ctx, s.time, s.mood)
+  if (SOLO_XMAS) drawXmasDecor(ctx, level.cols, level.rows, s.time)
 
   if (s.boss) drawFrenzyLane(ctx, s.boss, s.time)
   drawJetWarnings(ctx, s)
@@ -1344,6 +1346,7 @@ function drawPlayerSprite(ctx, p, time, img) {
   ctx.shadowColor = 'rgba(180, 110, 255, 0.85)'
   ctx.shadowBlur = Math.max(2, 0.09 * pxScale)
   blit(ctx, img, -w / 2, -h, w, h)
+  if (SOLO_XMAS && !dying) drawHeroHat(ctx, w, h, p.facing, time)
   ctx.restore()
 }
 

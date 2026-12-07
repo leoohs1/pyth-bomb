@@ -60,6 +60,7 @@ const KEYMAP = {
 // Devolve a função que desliga tudo.
 export function bindKeyboard(controls, onKey) {
   function down(e) {
+    if (e.target?.closest?.('input, textarea, select')) return // digitando (ex.: nick e senha da roleta): não é comando do jogo
     const action = KEYMAP[e.code]
     if (action) {
       e.preventDefault() // setas e espaço não rolam a página

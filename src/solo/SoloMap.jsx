@@ -107,7 +107,7 @@ const COLORS = {
 
 const LEAVE_MS = 1200 // zarpar: o barquinho sai navegando e o mapa some devagar (depois disso a fase abre)
 
-export default function SoloMap({ mode, current, from, to, title, text, extra, button, onGo, departRef }) {
+export default function SoloMap({ mode, current, from, to, title, text, extra, button, onGo, departRef, children }) {
   const canvasRef = useRef(null)
   const departAt = useRef(null) // quando apertou "Set sail"
   const timer = useRef(0)
@@ -196,6 +196,7 @@ export default function SoloMap({ mode, current, from, to, title, text, extra, b
           {text && <p>{text}</p>}
         </div>
         <div className="solo-map-bottom">
+          {children}
           {extra && <p className="solo-map-extra">{extra}</p>}
           <button type="button" className="solo-btn solo-map-go" onClick={depart} disabled={leaving} autoFocus>{leaving ? 'Sailing…' : button}</button>
           <p className="solo-map-foot">or press Enter / Space</p>

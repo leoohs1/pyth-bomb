@@ -19,6 +19,8 @@ import { TouchPad, TouchButtons } from './TouchControls.jsx'
 import { LAUNCHED, BETA_KEY } from '../PlayGate.jsx'
 import { loadSprites, STYLE, setStyle, PX_TILE } from './engine/sprites.js'
 import * as FX from './engine/fx.js'
+import { useRaffle } from '../raffle/raffle.js'
+import RaffleBox from '../raffle/RaffleBox.jsx'
 
 // Modo Solo (Bomberman) — protótipo com quadradinhos (inimigos, power-ups, porta, baú, chefe).
 // O React só cuida da moldura (placar, avisos). O jogo roda num laço próprio,
@@ -159,6 +161,10 @@ export default function SoloGame() {
   const mapDepartRef = useRef(null) // o mapa de antes da corrida registra aqui a animação de zarpar
   const [hud, setHud] = useState(null)
   const [mapOpen, setMapOpen] = useState(mapOn) // o mapa de antes da corrida está na tela?
+  // ROLETA de Natal (src/raffle): quem zera as 3 fases numa corrida, logado, entra no sorteio
+  const raffle = useRaffle('solo')
+  const raffleRef = useRef(raffle)
+  raffleRef.current = raffle
 
   // Enquanto o jogo está fechado pro público, a chave do beta fica no endereço. Motivo: no iPhone, "Adicionar à Tela de
   // Início" guarda o endereço de agora, e o ícone tem armazenamento próprio (não herda a chave do Safari): sem a chave no
@@ -209,7 +215,9 @@ export default function SoloGame() {
     let freeze = 0 // micro-pausa ("hit-stop") quando um inimigo é derrotado
     let paused = false // pausa (P/Esc, ou sozinha quando a aba some ou a janela perde o foco)
     let held = mapOn() // jogo parado enquanto o mapa de antes da corrida está na tela
-    const start = (g) => { game = g; controls.clear(); FX.reset(); freeze = 0; paused = false }
+    // fresh = corrida nova (do zero): a roleta pega um bilhete novo (só vale começando da fase 1)
+    const start = (g, fresh) => { game = g; controls.clear(); FX.reset(); freeze = 0; paused = false; if (fresh) raffleRef.current.newRun(g.levelIndex) }
+    let lastStatus = game.status // pra ver a hora em que uma fase acaba (a roleta carimba cada fase passada)
     const setPaused = (v) => { paused = v; controls.clear() }
     // só pausa no meio da fase (nas telas de morte, fase concluída e baú o jogo já está parado)
     const pauseNow = () => { if (!held && game.status === 'playing' && !isPaused(game)) setPaused(true) }
@@ -232,10 +240,11 @@ export default function SoloGame() {
       else if (game.status === 'dead') start(retryLevel(game))
       else if (game.status === 'cleared') start(nextLevel(game))
       else if (game.status === 'gameover') { start(restartLevel(game)); showMap(true) } // acabaram as vidas: a mesma fase de novo (passou, passou)
-      else if (game.status === 'won') { testWinPending = false; start(newRun()); showMap(true) }
+      else if (game.status === 'won') { testWinPending = false; start(newRun(), true); showMap(true) }
     }
     // no mapa, Enter ou Espaço seguem em frente (e a tecla não vira ação no jogo: Espaço não solta bomba)
     const onMapKey = (e) => {
+      if (e.target?.closest?.('.rf-box, input, textarea')) return // digitando no cartão da roleta
       if ((!held && game.status !== 'cleared' && game.status !== 'won') || (e.code !== 'Enter' && e.code !== 'Space') || e.altKey || e.ctrlKey || e.metaKey) return
       e.preventDefault()
       e.stopImmediatePropagation()
@@ -281,7 +290,7 @@ export default function SoloGame() {
 
     const unbind = bindKeyboard(controls, (e) => {
       if (e.code === 'Enter') advance()
-      else if (e.code === 'KeyR') { testWinPending = false; start(newRun()); showMap(true) } // recomeça a corrida do zero
+      else if (e.code === 'KeyR') { testWinPending = false; start(newRun(), true); showMap(true) } // recomeça a corrida do zero
       else if (e.code === 'KeyP' || e.code === 'Escape') pauseNow()
     })
 
@@ -318,6 +327,10 @@ export default function SoloGame() {
       const ch = game.chest
       if (!paused && !held && ch?.state === 'closed' && game.status === 'playing' && game.player.alive &&
         Math.abs(game.player.x - ch.x) < 0.55 && Math.abs(game.player.y - ch.y) < 0.55) openChestNow(game, true)
+      if (game.status !== lastStatus) {
+        if (game.status === 'cleared' || game.status === 'won') raffleRef.current.cleared(game.levelIndex + 1) // a roleta só aceita a fase certa, na ordem
+        lastStatus = game.status
+      }
       if (game.events.some((ev) => ev.type === 'enemyHit' && ev.killed)) freeze = 0.06
       sfx(game) // antes do FX.consumeEvents, que limpa os avisos
       FX.consumeEvents(game)
@@ -340,6 +353,11 @@ export default function SoloGame() {
       canvas.removeEventListener('mousemove', onMove)
     }
   }, [])
+
+  const atStart = mapOpen && hud?.status === 'playing' && hud?.level === 1
+  useEffect(() => {
+    if (raffle.info && raffle.acct && raffle.run === 'off' && atStart) raffle.begin()
+  }, [raffle, atStart])
 
   const time = hud ? `${Math.floor(hud.secs / 60)}:${String(hud.secs % 60).padStart(2, '0')}` : '0:00'
 
@@ -443,18 +461,18 @@ export default function SoloGame() {
           <SoloMap mode="cleared" from={hud.level - 1} to={hud.level} title={`Level ${hud.level} clear!`}
             text={`Next: ${LEVELS[hud.level].name}${LEVELS[hud.level].arrival ? ` — ${LEVELS[hud.level].arrival}` : ''}`}
             extra={`Prizes so far: ${hud.loot} PYTH${CHEST_IS_DEMO ? ' (demo)' : ''}`}
-            button="Next level" onGo={() => actionsRef.current.advance()} />
+            button="Next level" onGo={() => actionsRef.current.advance()}><RaffleBox raffle={raffle} atStart={false} /></SoloMap>
         )}
         {mapOpen && hud?.status === 'playing' && (
           <SoloMap mode="start" current={hud.level - 1} title={hud.level === 1 ? 'Dungeon Run' : `Level ${hud.level}`}
             text={hud.level === 1 ? "Sail from the tavern to the shark's lair" : `${LEVELS[hud.level - 1].name}${LEVELS[hud.level - 1].tagline ? ` — ${LEVELS[hud.level - 1].tagline}` : ''}`}
-            button="Set sail" departRef={mapDepartRef} onGo={() => actionsRef.current.closeMap()} />
+            button="Set sail" departRef={mapDepartRef} onGo={() => actionsRef.current.closeMap()}><RaffleBox raffle={raffle} atStart={atStart} /></SoloMap>
         )}
         {hud?.status === 'won' && (
           <SoloMap mode="won" current={hud.level - 1} title="You escaped the dungeon!"
             text={`CHOP is beaten! All ${LEVELS.length} levels in ${time}`}
             extra={`Prizes: ${hud.loot} PYTH${CHEST_IS_DEMO ? ' (demo)' : ''}`}
-            button="Play again" onGo={() => actionsRef.current.advance()} />
+            button="Play again" onGo={() => actionsRef.current.advance()}><RaffleBox raffle={raffle} atStart={false} /></SoloMap>
         )}
       </div>
       {TOUCH && <TouchButtons controls={controlsRef.current} detonator={!!hud?.detonator} onPause={() => actionsRef.current.pause?.()} />}
