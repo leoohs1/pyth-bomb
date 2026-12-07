@@ -11,6 +11,7 @@ import { drawGame, loadHero, loadArt, RARITY, lootLabel } from './render.js'
 import { startRun, chestLoot, revealRun } from './draw.js'
 import { ODDS } from './loot.js'
 import { HEROES } from '../pvp/heroes.js'
+import { HeroButton, HeroPicker } from '../HeroPicker.jsx'
 import { play, unlock } from '../sound.js'
 import { useSoloAudio } from '../pvp/useSoloAudio.js'
 import SoundToggle from '../SoundToggle.jsx'
@@ -47,8 +48,8 @@ const SFX = {
   crumble: 'solo_hit', portal: 'solo_jet', chaser: 'solo_roar', freeze: 'solo_shield', sweep: 'solo_kick', altar: 'solo_clear',
 }
 const HERO_KEY = 'pb_dash_hero'
-// por enquanto só o PIRB tem os desenhos de lado (correr, pular...); ligar de volta quando os outros 9 ficarem prontos
-const PICK_HEROES = false
+// escolha de herói: botão no menu (HeroPicker.jsx). Só o PIRB tem a folha de lado completa (correr, pular, dano...);
+// os outros usam os passos do Solo (2 quadros de lado) até ganharem a folha deles.
 const DEV_LEVEL = (() => {
   if (!import.meta.env.DEV) return null
   const n = Number(new URLSearchParams(window.location.search).get('level'))
@@ -62,10 +63,10 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
 
 export default function DashApp() {
   const [screen, setScreen] = useState('menu') // 'menu' | 'story' | 'play' | 'ending'
-  const [hero, setHero] = useState(() => { if (!PICK_HEROES) return 'pirb'; try { return localStorage.getItem(HERO_KEY) || 'pirb' } catch { return 'pirb' } })
+  const [hero, setHero] = useState(() => { try { const h = localStorage.getItem(HERO_KEY); return HEROES.some((x) => x.id === h) ? h : 'pirb' } catch { return 'pirb' } })
   const [run, setRun] = useState(0) // muda a cada partida nova (recomeça o jogo)
   useSoloAudio('/music/solo.mp3') // efeitos e música do Solo ("Pixel Adventure")
-  useEffect(() => { for (const h of HEROES) if (PICK_HEROES || h.id === 'pirb') loadHero(h.id); loadArt() }, [])
+  useEffect(() => { loadHero(hero); loadArt() }, [hero])
   useEffect(() => { const old = document.title; document.title = 'Pyth Odyssey · Pyth Bomb'; return () => { document.title = old } }, [])
   const pick = (id) => { setHero(id); try { localStorage.setItem(HERO_KEY, id) } catch { /* sem localStorage */ } }
   // só no computador (npm run dev): /odyssey?level=3 já abre na fase 3, liberada, pra testar
@@ -92,6 +93,7 @@ export default function DashApp() {
 
 function DashMenu({ hero, onPick, onStart, onStory, levelIdx, onLevel, cleared }) {
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1)
+  const [picking, setPicking] = useState(false)
   return (
     <div className="dash-menu">
       <a className="dash-back" href="/play">← Back to Pyth Bomb</a>
@@ -102,17 +104,7 @@ function DashMenu({ hero, onPick, onStart, onStory, levelIdx, onLevel, cleared }
         <p className="dash-sub dash-menu-sub">Kronos, the Stale Titan, froze the Purple Realm. Wake the shrines, deliver the price and bring the color back.</p>
       </div>
       <div className="dash-menu-card">
-        {PICK_HEROES && <>
-          <p className="dash-label">Choose your hero</p>
-          <div className="dash-heroes" role="radiogroup" aria-label="Choose your hero">
-            {HEROES.map((h) => (
-              <button key={h.id} type="button" role="radio" aria-checked={hero === h.id} aria-label={h.label}
-                className={`dash-hero${hero === h.id ? ' is-on' : ''}`} onClick={() => onPick(h.id)}>
-                <img src={`/solo/pixel/${h.id}-right1.png`} alt="" />
-              </button>
-            ))}
-          </div>
-        </>}
+        <HeroButton className="dash-hero-btn" current={hero} onOpen={() => setPicking(true)} />
         <div className="dash-levels" role="radiogroup" aria-label="Choose the level">
           {LEVELS.map((L, i) => {
             const soon = i >= OPEN_LEVELS && DEV_LEVEL == null
@@ -132,6 +124,7 @@ function DashMenu({ hero, onPick, onStart, onStory, levelIdx, onLevel, cleared }
         <p className="dash-keys">{TOUCH ? '◀ ▶ to run · big button to jump (hold = higher)' : '← → or A D to run · Space or ↑ to jump (hold = higher) · Esc = menu'}</p>
         <p className="dash-odds"><span className="dash-emoji" aria-hidden="true">🎲</span> Chests are drawn with Pyth Entropy · {ODDS.map((o) => `${cap(o.rarity)} ${o.chance}%`).join(' · ')}</p>
       </div>
+      {picking && <HeroPicker current={hero} onPick={(id) => { onPick(id); setPicking(false) }} onClose={() => setPicking(false)} />}
     </div>
   )
 }

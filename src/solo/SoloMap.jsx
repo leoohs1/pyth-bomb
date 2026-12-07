@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import './SoloMap.css'
 import { LEVELS } from './engine/levels.js'
 import { play } from '../sound'
-import { HEROES } from '../pvp/heroes.js'
+import { HeroButton, HeroPicker } from '../HeroPicker.jsx'
 import { PLAYER, setHero } from './engine/sprites.js'
 
 // TELA DO MAPA do Solo (mapa do tesouro, estilo "mapa-múndi" de Mario): aparece antes da corrida e entre as fases.
@@ -207,57 +207,17 @@ export default function SoloMap({ mode, current, from, to, title, text, extra, b
           <button type="button" className="solo-btn solo-map-go" onClick={depart} disabled={leaving} autoFocus>{leaving ? 'Sailing…' : button}</button>
           <p className="solo-map-foot">or press Enter / Space</p>
         </div>
-        {heroPick && !leaving && <HeroButton onOpen={() => setPicking(true)} />}
+        {heroPick && !leaving && <HeroButton className="solo-hero-btn" current={PLAYER} onOpen={() => setPicking(true)} />}
       </div>
-      {picking && <HeroPicker onClose={() => setPicking(false)} />}
+      {picking && <HeroPicker current={PLAYER} onPick={pickHero} onClose={() => setPicking(false)} />}
     </div>
   )
 }
 
-// BOTÃO DO HERÓI (só no mapa de antes da corrida, na fase 1): mostra quem você está usando e abre a escolha
-const me = HEROES.find((h) => h.id === PLAYER) ?? HEROES[0]
-function HeroButton({ onOpen }) {
-  return (
-    <button type="button" className="solo-hero-btn" onClick={onOpen} title="Choose your hero">
-      <img src={me.img} alt="" />
-      <span><small>Hero</small>{me.label}</span>
-      <b>Change</b>
-    </button>
-  )
-}
-
-// JANELA DE ESCOLHA: os heróis em grade; clicar num guarda a escolha e recarrega a página (o jogo carrega as
-// imagens do herói ao abrir, então recarregar é o jeito simples de trocar). Esc, o X ou clicar fora fecham sem trocar.
-function HeroPicker({ onClose }) {
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); onClose() }
-      if (e.key !== 'Tab') e.stopPropagation() // o jogo não recebe as teclas enquanto a janela está aberta
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
-  const pick = (id) => {
-    if (id === PLAYER) { onClose(); return }
-    setHero(id)
-    const u = new URL(window.location.href)
-    u.searchParams.delete('hero') // senão o link força o herói antigo de novo
-    window.location.href = u.toString()
-  }
-  return (
-    <div className="solo-hero-pick" onClick={onClose}>
-      <div className="solo-hero-panel" role="dialog" aria-label="Choose your hero" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="solo-hero-x" onClick={onClose} aria-label="Close">✕</button>
-        <h3>Choose your hero</h3>
-        <div className="solo-hero-grid">
-          {HEROES.map((h) => (
-            <button type="button" key={h.id} className={`solo-hero-card${h.id === PLAYER ? ' is-on' : ''}`} onClick={() => pick(h.id)}>
-              <img src={h.img} alt="" />
-              <span>{h.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
+// escolher outro herói: guarda e recarrega a página (o jogo carrega as imagens do herói ao abrir)
+function pickHero(id) {
+  setHero(id)
+  const u = new URL(window.location.href)
+  u.searchParams.delete('hero') // senão o link força o herói antigo de novo
+  window.location.href = u.toString()
 }

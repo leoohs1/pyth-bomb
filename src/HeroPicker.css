@@ -1,0 +1,70 @@
+/* ESCOLHA DE HERÓI (HeroPicker.jsx), usada no Solo e no Odyssey */
+
+/* o botão: herói atual + "Change" (cada jogo ajusta posição e tamanho) */
+.hero-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+  font-family: 'Press Start 2P', monospace;
+  color: #fff1c9;
+  background: rgba(20, 10, 4, 0.85);
+  border: 2px solid #c9a24a;
+  cursor: pointer;
+  text-align: left;
+}
+.hero-btn:hover, .hero-btn:focus-visible { border-color: #ffd24a; background: rgba(48, 26, 8, 0.92); }
+.hero-btn img { height: 48px; width: auto; image-rendering: pixelated; }
+.hero-btn span { display: flex; flex-direction: column; gap: 6px; font-size: 11px; }
+.hero-btn small { font-size: 8px; color: #c9a24a; }
+.hero-btn b { margin-left: 4px; padding: 6px 8px; font-size: 9px; font-weight: normal; color: #2a1408; background: #ffd24a; }
+
+/* a janela: escurece tudo e mostra os heróis em grade */
+.hero-pick {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(5, 3, 10, 0.78);
+  animation: hero-pick-in 0.2s ease-out;
+}
+@keyframes hero-pick-in { from { opacity: 0; } to { opacity: 1; } }
+.hero-pick-panel {
+  position: relative;
+  width: min(980px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 22px 22px 18px;
+  font-family: 'Press Start 2P', monospace;
+  background: #1c1006;
+  border: 3px solid #c9a24a;
+  box-shadow: 0 0 0 3px #000, 0 12px 40px rgba(0, 0, 0, 0.7);
+}
+.hero-pick-panel h3 { margin: 0 0 18px; text-align: center; font-size: 18px; color: #ffd24a; text-shadow: 0 2px 0 #000; }
+.hero-pick-x {
+  position: absolute; top: 10px; right: 10px;
+  width: 34px; height: 34px;
+  font-size: 16px; color: #fff1c9;
+  background: transparent; border: 2px solid #c9a24a; cursor: pointer;
+}
+.hero-pick-x:hover { background: #3a2210; }
+.hero-pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.hero-pick-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px;
+  padding: 10px 4px 8px;
+  font-family: inherit; font-size: 8px; color: #fff1c9;
+  background: #2a180a; border: 2px solid #5a3a18; cursor: pointer;
+}
+.hero-pick-card img { height: 96px; width: auto; image-rendering: pixelated; }
+.hero-pick-card:hover, .hero-pick-card:focus-visible { border-color: #ffd24a; background: #3a2210; }
+.hero-pick-card.is-on { border-color: #ffd24a; background: #4a2c0c; box-shadow: inset 0 0 0 2px #ffd24a; }
+.hero-pick-card.is-on span { color: #ffd24a; }
+@media (max-width: 700px) {
+  .hero-pick-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+  .hero-pick-card { font-size: 7px; padding: 8px 2px 6px; }
+  .hero-pick-card img { height: 72px; }
+  .hero-pick-panel h3 { font-size: 13px; padding-right: 30px; }
+}
+@media (prefers-reduced-motion: reduce) { .hero-pick { animation: none; } }
