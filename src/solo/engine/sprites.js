@@ -189,14 +189,39 @@ const CHARACTERS = {
     noFlip: true,
   },
 }
-// quem o jogador controla: o Pirb. TESTE: /solo?hero=derrpu, ?hero=boryso ou ?hero=plancky usa esse personagem (ainda não existe seletor de personagem)
-const TEST_HEROES = ['derrpu', 'boryso', 'plancky', 'ricardinho', 'deepi', 'icey', 'chopaa', 'hinko', 'yesname', 'agarwalwal', 'merassalt', 'adrianinho', 'sky', 'pontinhos', 'yoki', 'santan']
-const PLAYER = (() => {
+// ---- ESTILO DA ARTE: 'pixel' (pixel art, o PADRÃO — decisão da Halls) ou 'painted' (pintado, o original).
+// Troca pelo botão no topo da tela (fica guardado no navegador) ou por /solo?style=pixel.
+// No estilo pixel, cada imagem que tiver versão em PIXEL_FILES aparece em pixel; o resto
+// continua com a arte pintada. Arte pixel é desenhada no tamanho nativo:
+// PX_TILE pixels da arte = 1 casinha.
+export const PX_TILE = 48
+const STYLE_KEY = 'solo-art-style'
+export const STYLE = (() => {
+  try {
+    const q = new URLSearchParams(window.location.search).get('style')
+    if (q === 'pixel' || q === 'painted') { localStorage.setItem(STYLE_KEY, q); return q }
+    return localStorage.getItem(STYLE_KEY) === 'painted' ? 'painted' : 'pixel'
+  } catch { return 'pixel' }
+})()
+export function setStyle(style) {
+  try { localStorage.setItem(STYLE_KEY, style) } catch { /* sem localStorage: só nesta visita */ }
+}
+
+// quem o jogador controla: o herói escolhido no botão do mapa (fica guardado no navegador); sem escolha, o Pirb.
+// /solo?hero=derrpu também escolhe (e guarda) esse herói.
+const HERO_KEY = 'solo-hero'
+export const PLAYER = (() => {
   try {
     const q = new URLSearchParams(window.location.search).get('hero')
-    return TEST_HEROES.includes(q) ? q : 'pirb'
+    if (STYLE !== 'pixel') return 'pirb' // na arte pintada só o Pirb tem desenho
+    if (q && CHARACTERS[q]) { localStorage.setItem(HERO_KEY, q); return q }
+    const saved = localStorage.getItem(HERO_KEY)
+    return saved && CHARACTERS[saved] ? saved : 'pirb'
   } catch { return 'pirb' }
 })()
+export function setHero(id) {
+  try { localStorage.setItem(HERO_KEY, id) } catch { /* sem localStorage: não guarda */ }
+}
 
 // Inimigos com arte (uma imagem de frente; o jogo faz a marchinha e espelha pro lado).
 // Tipo sem imagem aqui continua com o desenho provisório.
@@ -246,24 +271,6 @@ const FILES = {
       ? src.map((one, i) => [`${kind}_${set}_${i}`, one])
       : [[`${kind}_${set}`, src]])))),
   ...Object.fromEntries(Object.entries(DECOR).map(([name, src]) => [`deco_${name}`, src])),
-}
-
-// ---- ESTILO DA ARTE: 'pixel' (pixel art, o PADRÃO — decisão da Halls) ou 'painted' (pintado, o original).
-// Troca pelo botão no topo da tela (fica guardado no navegador) ou por /solo?style=pixel.
-// No estilo pixel, cada imagem que tiver versão em PIXEL_FILES aparece em pixel; o resto
-// continua com a arte pintada. Arte pixel é desenhada no tamanho nativo:
-// PX_TILE pixels da arte = 1 casinha.
-export const PX_TILE = 48
-const STYLE_KEY = 'solo-art-style'
-export const STYLE = (() => {
-  try {
-    const q = new URLSearchParams(window.location.search).get('style')
-    if (q === 'pixel' || q === 'painted') { localStorage.setItem(STYLE_KEY, q); return q }
-    return localStorage.getItem(STYLE_KEY) === 'painted' ? 'painted' : 'pixel'
-  } catch { return 'pixel' }
-})()
-export function setStyle(style) {
-  try { localStorage.setItem(STYLE_KEY, style) } catch { /* sem localStorage: só nesta visita */ }
 }
 
 // versões pixel (mesmos nomes de FILES). Vai crescendo conforme as artes chegam.

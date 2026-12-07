@@ -466,7 +466,7 @@ export default function SoloGame() {
         {mapOpen && hud?.status === 'playing' && (
           <SoloMap mode="start" current={hud.level - 1} title={hud.level === 1 ? 'Dungeon Run' : `Level ${hud.level}`}
             text={hud.level === 1 ? "Sail from the tavern to the shark's lair" : `${LEVELS[hud.level - 1].name}${LEVELS[hud.level - 1].tagline ? ` — ${LEVELS[hud.level - 1].tagline}` : ''}`}
-            button="Set sail" departRef={mapDepartRef} onGo={() => actionsRef.current.closeMap()}><RaffleBox raffle={raffle} atStart={atStart} /></SoloMap>
+            button="Set sail" departRef={mapDepartRef} heroPick={atStart && STYLE === 'pixel'} onGo={() => actionsRef.current.closeMap()}><RaffleBox raffle={raffle} atStart={atStart} /></SoloMap>
         )}
         {hud?.status === 'won' && (
           <SoloMap mode="won" current={hud.level - 1} title="You escaped the dungeon!"
