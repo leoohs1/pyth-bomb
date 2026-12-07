@@ -10,7 +10,7 @@ import {
   createGame, nextLevel, retryLevel, restartLevel, update, enemiesLeft, doorOpen, levelInfo, placeTestChest,
   chestNear, chestDone, beginChest, finishChest, dismissChest, isPaused,
 } from './engine/game.js'
-import { openChest, CHEST_IS_DEMO } from './chest/index.js'
+import { openChest } from './chest/index.js'
 import { createControls, bindKeyboard } from './engine/input.js'
 import { BOSS } from './engine/boss.js'
 import { draw } from './engine/render.js'
@@ -276,7 +276,7 @@ export default function SoloGame() {
       }
       openChest({ level: g.levelIndex + 1, boss: !!g.boss, force: TEST_CHEST })
         .then((result) => finishChest(g, result))
-        .catch(() => finishChest(g, { win: false, amount: 0, token: 'PYTH', demo: true, error: true }))
+        .catch(() => finishChest(g, { win: false, amount: 0, token: 'Hugs', demo: true, error: true }))
     }
     const onClick = (e) => {
       if (!onChest(e) || game.chest.state !== 'closed') return
@@ -398,8 +398,8 @@ export default function SoloGame() {
           )}
           <span title="Time">⏱ {time}</span>
           <span className="solo-hud-sep" />
-          <span className="solo-hud-wide" title={CHEST_IS_DEMO ? 'Chest prizes (demo, not real)' : 'Chest prizes'}>
-            🎁 <Bump v={hud?.loot ?? 0} /> PYTH{CHEST_IS_DEMO && <small className="solo-demo">demo</small>}
+          <span className="solo-hud-wide" title="Hugs from chests: just for fun, not a token or a real prize">
+            🤗 <Bump v={hud?.loot ?? 0} /> {hugs(hud?.loot ?? 0)}
           </span>
         </div>
       </header>
@@ -460,7 +460,7 @@ export default function SoloGame() {
         {hud?.status === 'cleared' && (
           <SoloMap mode="cleared" from={hud.level - 1} to={hud.level} title={`Level ${hud.level} clear!`}
             text={`Next: ${LEVELS[hud.level].name}${LEVELS[hud.level].arrival ? ` — ${LEVELS[hud.level].arrival}` : ''}`}
-            extra={`Prizes so far: ${hud.loot} PYTH${CHEST_IS_DEMO ? ' (demo)' : ''}`}
+            extra={`Hugs so far: ${hud.loot}`}
             button="Next level" onGo={() => actionsRef.current.advance()}><RaffleBox raffle={raffle} atStart={false} /></SoloMap>
         )}
         {mapOpen && hud?.status === 'playing' && (
@@ -471,7 +471,7 @@ export default function SoloGame() {
         {hud?.status === 'won' && (
           <SoloMap mode="won" current={hud.level - 1} title="You escaped the dungeon!"
             text={`CHOP is beaten! All ${LEVELS.length} levels in ${time}`}
-            extra={`Prizes: ${hud.loot} PYTH${CHEST_IS_DEMO ? ' (demo)' : ''}`}
+            extra={`Hugs collected: ${hud.loot}`}
             button="Play again" onGo={() => actionsRef.current.advance()}><RaffleBox raffle={raffle} atStart={false} /></SoloMap>
         )}
       </div>
@@ -510,14 +510,17 @@ function ChestModal({ chest, onClose }) {
       {r.win
         ? <img className="solo-chest-img is-win" src={CHEST_ART.open} alt="" />
         : <div className="solo-chest-icon">🕸️</div>}
-      <h2>{r.win ? `You found ${r.amount} ${r.token}!` : 'Empty chest...'}</h2>
+      <h2>{r.win ? `You found ${r.amount} ${hugs(r.amount)}!` : 'Empty chest...'}</h2>
       <p className="solo-sub">{r.win ? 'Nice loot!' : 'Better luck in the next one'}</p>
-      {r.demo && <p className="solo-demo-note">Demo prize: not real PYTH</p>}
+      <p className="solo-demo-note">Hugs are just for fun: not a token, not a real prize</p>
       <button type="button" className="solo-btn" onClick={onClose}>Continue</button>
       {!TOUCH && <p className="solo-sub">or press Enter</p>}
     </div>
   )
 }
+
+// prêmio dos baús: "Hugs" (abraços), só de brincadeira — pra ninguém achar que ganhou PYTH de verdade
+const hugs = (n) => (n === 1 ? 'Hug' : 'Hugs')
 
 // selo "MAX" ao lado de um número do placar que chegou no limite
 function Max() {
