@@ -13,6 +13,13 @@ export const HEROES = [
   { id: 'chopaa', label: 'Chopaa', img: '/solo/pixel/chopaa.png', w: 27, h: 58 },
   { id: 'hinko', label: 'Hinko', img: '/solo/pixel/hinko.png', w: 30, h: 58 },
   { id: 'yesname', label: 'YesName', img: '/solo/pixel/yesname.png', w: 32, h: 58 },
+  { id: 'agarwalwal', label: 'Agarwalwal', img: '/solo/pixel/agarwalwal.png', w: 31, h: 59 },
+  { id: 'merassalt', label: 'Merassalt', img: '/solo/pixel/merassalt.png', w: 30, h: 62 },
+  { id: 'adrianinho', label: 'Adrianinho', img: '/solo/pixel/adrianinho.png', w: 26, h: 56 },
+  { id: 'sky', label: 'Sky', img: '/solo/pixel/sky.png', w: 28, h: 57 },
+  { id: 'pontinhos', label: 'Pontinhos', img: '/solo/pixel/pontinhos.png', w: 29, h: 58 },
+  { id: 'yoki', label: 'Yoki', img: '/solo/pixel/yoki.png', w: 29, h: 55 },
+  { id: 'santan', label: 'Santan', img: '/solo/pixel/santan.png', w: 38, h: 60 },
 ]
 
 export const heroById = (id) => HEROES.find((h) => h.id === id) ?? HEROES[0]

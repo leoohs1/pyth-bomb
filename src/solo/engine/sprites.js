@@ -117,9 +117,80 @@ const CHARACTERS = {
     },
     noFlip: true,
   },
+  // 7 heróis novos de 12-07 (Agarwalwal, Merassalt, Adrianinho, Sky, Pontinhos, Yoki, Santan): só em pixel; a esquerda tem arte própria.
+  agarwalwal: {
+    idle: '/solo/agarwalwal.webp',
+    walk: {
+      down: ['/solo/agarwalwal-down1.webp', '/solo/agarwalwal-down2.webp'],
+      right: ['/solo/agarwalwal-right1.webp', '/solo/agarwalwal-right2.webp'],
+      left: ['/solo/agarwalwal-left1.webp', '/solo/agarwalwal-left2.webp'],
+      up: ['/solo/agarwalwal-up1.webp', '/solo/agarwalwal-up2.webp'],
+    },
+    noFlip: true,
+  },
+  merassalt: {
+    idle: '/solo/merassalt.webp',
+    walk: {
+      down: ['/solo/merassalt-down1.webp', '/solo/merassalt-down2.webp'],
+      right: ['/solo/merassalt-right1.webp', '/solo/merassalt-right2.webp'],
+      left: ['/solo/merassalt-left1.webp', '/solo/merassalt-left2.webp'],
+      up: ['/solo/merassalt-up1.webp', '/solo/merassalt-up2.webp'],
+    },
+    noFlip: true,
+  },
+  adrianinho: {
+    idle: '/solo/adrianinho.webp',
+    walk: {
+      down: ['/solo/adrianinho-down1.webp', '/solo/adrianinho-down2.webp'],
+      right: ['/solo/adrianinho-right1.webp', '/solo/adrianinho-right2.webp'],
+      left: ['/solo/adrianinho-left1.webp', '/solo/adrianinho-left2.webp'],
+      up: ['/solo/adrianinho-up1.webp', '/solo/adrianinho-up2.webp'],
+    },
+    noFlip: true,
+  },
+  sky: {
+    idle: '/solo/sky.webp',
+    walk: {
+      down: ['/solo/sky-down1.webp', '/solo/sky-down2.webp'],
+      right: ['/solo/sky-right1.webp', '/solo/sky-right2.webp'],
+      left: ['/solo/sky-left1.webp', '/solo/sky-left2.webp'],
+      up: ['/solo/sky-up1.webp', '/solo/sky-up2.webp'],
+    },
+    noFlip: true,
+  },
+  pontinhos: {
+    idle: '/solo/pontinhos.webp',
+    walk: {
+      down: ['/solo/pontinhos-down1.webp', '/solo/pontinhos-down2.webp'],
+      right: ['/solo/pontinhos-right1.webp', '/solo/pontinhos-right2.webp'],
+      left: ['/solo/pontinhos-left1.webp', '/solo/pontinhos-left2.webp'],
+      up: ['/solo/pontinhos-up1.webp', '/solo/pontinhos-up2.webp'],
+    },
+    noFlip: true,
+  },
+  yoki: {
+    idle: '/solo/yoki.webp',
+    walk: {
+      down: ['/solo/yoki-down1.webp', '/solo/yoki-down2.webp'],
+      right: ['/solo/yoki-right1.webp', '/solo/yoki-right2.webp'],
+      left: ['/solo/yoki-left1.webp', '/solo/yoki-left2.webp'],
+      up: ['/solo/yoki-up1.webp', '/solo/yoki-up2.webp'],
+    },
+    noFlip: true,
+  },
+  santan: {
+    idle: '/solo/santan.webp',
+    walk: {
+      down: ['/solo/santan-down1.webp', '/solo/santan-down2.webp'],
+      right: ['/solo/santan-right1.webp', '/solo/santan-right2.webp'],
+      left: ['/solo/santan-left1.webp', '/solo/santan-left2.webp'],
+      up: ['/solo/santan-up1.webp', '/solo/santan-up2.webp'],
+    },
+    noFlip: true,
+  },
 }
 // quem o jogador controla: o Pirb. TESTE: /solo?hero=derrpu, ?hero=boryso ou ?hero=plancky usa esse personagem (ainda não existe seletor de personagem)
-const TEST_HEROES = ['derrpu', 'boryso', 'plancky', 'ricardinho', 'deepi', 'icey', 'chopaa', 'hinko', 'yesname']
+const TEST_HEROES = ['derrpu', 'boryso', 'plancky', 'ricardinho', 'deepi', 'icey', 'chopaa', 'hinko', 'yesname', 'agarwalwal', 'merassalt', 'adrianinho', 'sky', 'pontinhos', 'yoki', 'santan']
 const PLAYER = (() => {
   try {
     const q = new URLSearchParams(window.location.search).get('hero')
