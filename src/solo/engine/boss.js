@@ -69,7 +69,7 @@ export const bossDangerous = (b) => b.mode === 'surface' || b.mode === 'frenzyWi
 
 // A cada dano que o chefe leva, cai um item na arena (bomba, fogo, bota ou escudo, o que o jogador ainda pode usar)
 // numa casa livre, longe dele e do jogador: dá pra se recuperar sem a luta virar moleza.
-function dropItem(s, random) {
+export function dropItem(s, random) {
   const p = s.player, b = s.boss
   const kinds = []
   if (p.maxBombs < MAX_BOMBS) kinds.push('bomb')
@@ -95,7 +95,7 @@ function dropItem(s, random) {
 const angry = (b) => b.dived // furioso = já mergulhou e voltou
 
 // casas que a caixa do chefe encosta
-function tilesUnder(cx, cy) {
+export function tilesUnder(cx, cy) {
   const r = BOSS.half + 0.5
   const out = []
   for (let y = Math.floor(cy - r) + 1; y <= Math.ceil(cy + r) - 1; y++) {
@@ -105,7 +105,7 @@ function tilesUnder(cx, cy) {
 }
 
 // o chefe é barrado pelas paredes e pelas caixas, mas passa por cima do buraco da arena e das bombas
-const fits = (s, cx, cy) => tilesUnder(cx, cy).every(([x, y]) => { const t = tileAt(s.level, x, y); return t === FLOOR || t === HOLE })
+export const fits = (s, cx, cy) => tilesUnder(cx, cy).every(([x, y]) => { const t = tileAt(s.level, x, y); return t === FLOOR || t === HOLE })
 
 // fogo encostando no chefe
 export function bossTouchesTile(b, x, y) {
@@ -126,7 +126,7 @@ export function nearHole(level, x, y) {
 
 // casa de chão livre mais perto de (x, y): a porta aparece ali quando o chefe cai. Não pode ser dentro do buraco nem
 // colada nele, e tem que sobrar uma casa vizinha de chão (também longe do buraco) pro baú.
-function nearestFloor(s, x, y) {
+export function nearestFloor(s, x, y) {
   const level = s.level
   const ok = (tx, ty) => tileAt(level, tx, ty) === FLOOR && !nearHole(level, tx, ty)
   let best = null, bestD = Infinity
@@ -142,7 +142,7 @@ function nearestFloor(s, x, y) {
 }
 
 // até onde ele vai em linha reta nessa direção (onde a investida bate)
-function laneEnd(s, b, d) {
+export function laneEnd(s, b, d) {
   let x = b.x, y = b.y
   for (let i = 0; i < 400 && fits(s, x + d.dx * 0.1, y + d.dy * 0.1); i++) { x += d.dx * 0.1; y += d.dy * 0.1 }
   return { x, y }
@@ -261,7 +261,7 @@ function spawnCollectors(s, random) {
 // dele (só passos retos, só onde ele cabe). Devolve { path, reached }: os pontos a seguir até encostar no jogador
 // ([] se já está encostando) ou, se o jogador está num lugar que ele não alcança, o caminho até o ponto mais perto dele.
 const PATH_STEP = 0.25
-function planPath(s, b) {
+export function planPath(s, b) {
   const p = s.player, S = PATH_STEP
   const touching = (x, y) => Math.abs(x - p.x) < BOSS.half + 0.1 && Math.abs(y - p.y) < BOSS.half + 0.1
   const key = (i, j) => (i + 128) * 256 + (j + 128)
@@ -290,7 +290,7 @@ function planPath(s, b) {
 }
 
 // dá pra ir reto até o jogador? (a caixa do chefe cabe em todos os pontos da linha, até chegar encostando nele)
-function clearLine(s, b, p) {
+export function clearLine(s, b, p) {
   const dx = p.x - b.x, dy = p.y - b.y, len = Math.hypot(dx, dy)
   const n = Math.ceil(Math.max(0, len - BOSS.half - 0.1) / 0.25)
   for (let i = 1; i <= n; i++) if (!fits(s, b.x + (dx * i * 0.25) / len, b.y + (dy * i * 0.25) / len)) return false
@@ -319,7 +319,7 @@ function bumpCrate(s, b) {
 }
 
 // anda `step` casas pelos pontos do caminho
-function followPath(b, step) {
+export function followPath(b, step) {
   let left = step
   while (left > 1e-9 && b.path.length) {
     const t = b.path[0]

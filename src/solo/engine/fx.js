@@ -133,7 +133,7 @@ export function consumeEvents(s) {
     } else if (ev.type === 'frenzy') {
       // o CHOP vai disparar: anel vermelho e o aviso por cima dele
       add({ kind: 'ring', x: cx, y: cy, life: 0.6, color: '255, 90, 90', big: true })
-      add({ kind: 'text', text: 'FRENZY!', x: cx, y: cy - 1.6, vy: -0.25, life: 1.1, color: '#ff5a5a', big: true })
+      add({ kind: 'text', text: s.boss?.kind === 'planck' ? 'CHARGE!' : 'FRENZY!', x: cx, y: cy - 1.6, vy: -0.25, life: 1.1, color: '#ff5a5a', big: true })
     } else if (ev.type === 'bossCrash') {
       // bateu na parede/caixa: pancada, poeira e pedaços voando
       add({ kind: 'ring', x: cx, y: cy, life: 0.5, color: '255, 255, 255', big: true })
@@ -144,7 +144,7 @@ export function consumeEvents(s) {
       }
       for (let i = 0; i < 6; i++) add({ kind: 'dust', x: cx + rand(-0.5, 0.5), y: cy + rand(-0.4, 0.4), life: rand(0.4, 0.7), size: rand(0.18, 0.3) })
     } else if (ev.type === 'collectors') {
-      add({ kind: 'text', text: 'DEBT COLLECTORS!', x: cx, y: cy - 1.8, vy: -0.2, life: 2.2, color: '#ffe7a0', big: true })
+      add({ kind: 'text', text: s.boss?.kind === 'planck' ? 'RAPTORS!' : 'DEBT COLLECTORS!', x: cx, y: cy - 1.8, vy: -0.2, life: 2.2, color: '#ffe7a0', big: true })
     } else if (ev.type === 'itemDrop') {
       // um item caiu na arena: anel dourado e faíscas
       add({ kind: 'ring', x: cx, y: cy, life: 0.5, color: '255, 230, 150', big: true })
@@ -170,6 +170,35 @@ export function consumeEvents(s) {
         add({ kind: 'spark', x: cx, y: cy, life: rand(0.4, 0.7), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, color: '214, 160, 255' })
       }
       add({ kind: 'text', text: 'ENRAGED!', x: cx, y: cy - 1.3, vy: -0.25, life: 1.8, color: '#e2b5ff', big: true })
+    } else if (ev.type === 'rockHit') {
+      // MUNDO 2: a pedra de lava bate no chão: pancada, brasas e poeira escura
+      add({ kind: 'ring', x: cx, y: cy, life: 0.4, color: '255, 140, 60', big: true })
+      add({ kind: 'burst', x: cx, y: cy, life: 0.1 })
+      for (let i = 0; i < 9; i++) {
+        const a = rand(0, Math.PI * 2), sp = rand(1.2, 3)
+        add({ kind: 'spark', x: cx, y: cy, life: rand(0.3, 0.6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rand(0.3, 1), color: Math.random() < 0.6 ? '255, 130, 40' : '255, 220, 120' })
+      }
+      for (let i = 0; i < 5; i++) add({ kind: 'chunk', x: cx, y: cy, life: rand(0.4, 0.7), vx: rand(-2, 2), vy: rand(-1.2, 1.2), vz: rand(2, 3.5), rot: rand(0, 6), vr: rand(-12, 12), size: rand(0.1, 0.16), color: '#3b2a26' })
+      for (let i = 0; i < 4; i++) add({ kind: 'dust', x: cx + rand(-0.3, 0.3), y: cy + rand(-0.1, 0.3), life: rand(0.4, 0.7), size: rand(0.16, 0.26) })
+    } else if (ev.type === 'hatch') {
+      // o ovo choca: cascas voando e o aviso
+      for (let i = 0; i < 8; i++) add({ kind: 'chunk', x: cx, y: cy, life: rand(0.4, 0.7), vx: rand(-2, 2), vy: rand(-1.5, 1), vz: rand(2, 3.5), rot: rand(0, 6), vr: rand(-12, 12), size: rand(0.08, 0.14), color: '#efe6c8' })
+      add({ kind: 'ring', x: cx, y: cy, life: 0.4, color: '255, 245, 210', big: true })
+      add({ kind: 'text', text: 'HATCHED!', x: cx, y: cy - 0.9, vy: -0.4, life: 1, color: '#fff3c4' })
+    } else if (ev.type === 'vineGrow') {
+      for (let i = 0; i < 6; i++) add({ kind: 'chunk', x: cx, y: cy, life: rand(0.3, 0.5), vx: rand(-1.4, 1.4), vy: rand(-1, 0.6), vz: rand(1.5, 2.5), rot: rand(0, 6), vr: rand(-10, 10), size: rand(0.06, 0.11), color: Math.random() < 0.5 ? '#3f8f3a' : '#79c25a' })
+    } else if (ev.type === 'laserWarn') {
+      add({ kind: 'ring', x: cx, y: cy - 0.7, life: 0.5, color: '255, 140, 230', big: false })
+    } else if (ev.type === 'laserFire') {
+      add({ kind: 'ring', x: cx, y: cy - 0.7, life: 0.4, color: '255, 200, 245', big: true })
+      add({ kind: 'burst', x: cx, y: cy - 0.7, life: 0.12 })
+    } else if (ev.type === 'orbWind') {
+      add({ kind: 'ring', x: cx, y: cy, life: 0.9, color: '255, 120, 230', big: true })
+      add({ kind: 'ring', x: cx, y: cy, life: 1.3, color: '200, 130, 255', big: true })
+    } else if (ev.type === 'timeStop') {
+      // o tempo para: anéis rosa enormes e o aviso
+      for (let i = 0; i < 3; i++) add({ kind: 'ring', x: cx, y: cy, life: 0.6 + i * 0.35, color: '255, 150, 235', big: true })
+      add({ kind: 'text', text: 'TIME STOP!', x: cx, y: cy - 1.9, vy: -0.15, life: 2.2, color: '#ff8fe8', big: true })
     } else if (ev.type === 'playerHit') {
       flash = 0.18
     }

@@ -3,9 +3,12 @@
 import { FLOOR, WALL, BLOCK, FLAME_TIME, BURN_TIME, FUSE_TIME, ITEM_LIFE, ITEM_BLINK } from './constants.js'
 import { doorOpen, chestNear } from './game.js'
 import { BOSS } from './boss.js'
+import { PLANCK } from './planck.js'
+import { ROCK, VINE } from './hazards.js'
+import { EGG } from './enemies.js'
 import { hullWallOf, borderWallOf } from './wallmix.js'
 import { SOLO_XMAS, drawXmasDecor, drawHeroHat } from './xmasDecor.js' // Natal: pisca-pisca, guirlandas e gorro (só desenho)
-import { sprite, tileSprite, tinted, hueShifted, floorTile, wallVariants, leakFrames, bossFrames, holeFrames, warnFrames, jetFrames, walkFrames, playerCanFlip, isPixel, PX_TILE, RIGS } from './sprites.js'
+import { sprite, tileSprite, tinted, hueShifted, floorTile, wallVariants, leakFrames, bossFrames, planckFrames, holeFrames, warnFrames, jetFrames, walkFrames, playerCanFlip, isPixel, PX_TILE, RIGS } from './sprites.js'
 import { drawAmbient, drawParticles } from './fx.js'
 
 let pxScale = 1 // pixels de tela por casa (pra brilhos que são medidos em pixels)
@@ -286,7 +289,7 @@ export function draw(ctx, s, tilePx, dpr) {
   // clima Bear Market: paredes puxadas pro vinho, caixotes marrons e o chão um tom mais claro; troca só a cor
   const mood = MOODS[s.mood]
   const crateSteps = CRATE_TONES[s.crateTone] ?? null // passos de cor dos caixotes quebráveis
-  const floorImg = tileSprite(s.tileset, 'floor')
+  const floorImg = mood?.floor ? tinted(tileSprite(s.tileset, 'floor'), ...mood.floor) : tileSprite(s.tileset, 'floor')
   const wallImg = mood ? tinted(tileSprite(s.tileset, 'wall'), ...mood.wall) : tileSprite(s.tileset, 'wall')
   // fase 1: os contêineres (blocos fixos de dentro do mapa) em cores misturadas: ~40% azul, ~30% amarelo,
   // ~30% vermelho, sorteados pela posição (o mesmo lugar sempre tem a mesma cor). A borda fica azul.
@@ -344,7 +347,9 @@ export function draw(ctx, s, tilePx, dpr) {
           // variação do caixote sorteada pela posição (a comum aparece mais)
           const variant = [0, 0, 0, 1, 2, 3][(x * 7 + y * 11) % 6]
           const blockImg = tileSprite(s.tileset, 'block', variant)
-          drawBlock(ctx, x, y, burn ? 1 - burn.t / BURN_TIME : 0, crateSteps ? crateSteps.reduce((img, step) => tinted(img, ...step), blockImg) : blockImg)
+          const tone = mood?.block ? [...(crateSteps ?? []), mood.block] : crateSteps
+          drawBlock(ctx, x, y, burn ? 1 - burn.t / BURN_TIME : 0, tone ? tone.reduce((img, step) => tinted(img, ...step), blockImg) : blockImg)
+          if (s.vines?.has(x + ',' + y) && !burn) drawVineMark(ctx, x, y) // cipó: volta a crescer depois de explodido
         }
       }
     }
@@ -353,6 +358,8 @@ export function draw(ctx, s, tilePx, dpr) {
   if (level.hole) drawHole(ctx, level.hole, s)
   for (const c of s.cracks ?? []) drawCrack(ctx, c, level, scale)
   for (const p of s.puddles ?? []) drawPuddle(ctx, p, s.time, scale)
+  if (s.tar) drawTar(ctx, s)
+  for (const g of s.regrow ?? []) if (g.t < VINE.sprout) drawSprout(ctx, g, s.time)
 
   // vinheta: escurece de leve os cantos, puxando o olho pro meio da arena
   const vg = ctx.createRadialGradient(level.cols / 2, level.rows / 2, level.rows * 0.32,
@@ -366,7 +373,9 @@ export function draw(ctx, s, tilePx, dpr) {
   if (SOLO_XMAS) drawXmasDecor(ctx, level.cols, level.rows, s.time)
 
   if (s.boss) drawFrenzyLane(ctx, s.boss, s.time)
+  if (s.boss?.kind === 'planck') drawPortal(ctx, s)
   drawJetWarnings(ctx, s)
+  drawRockShadows(ctx, s)
   if (s.door.revealed) drawDoor(ctx, s.door, doorOpen(s), s.time, s.doorSet ?? s.tileset)
   for (const pu of s.powerups) if (pu.revealed && !pu.taken) drawPowerup(ctx, pu, s.time)
   if (s.chest) drawChest(ctx, s.chest, s.time, chestNear(s))
@@ -375,10 +384,13 @@ export function draw(ctx, s, tilePx, dpr) {
     drawBomb(ctx, v, s.time)
   }
   for (const e of s.enemies) drawEnemy(ctx, e, s.time)
-  if (s.boss) drawWhale(ctx, s.boss, s.time)
+  if (s.boss) (s.boss.kind === 'planck' ? drawPlanck : drawWhale)(ctx, s.boss, s.time)
   for (const f of s.flames) drawFlame(ctx, f)
   drawPlayer(ctx, s.player, s.time)
   drawJets(ctx, s)
+  drawRocks(ctx, s)
+  if (s.boss?.kind === 'planck') drawLaser(ctx, s.boss, s.time)
+  if (s.timeStop > 0) drawTimeStop(ctx, s)
   drawParticles(ctx, level.cols, level.rows)
 }
 
@@ -595,9 +607,9 @@ function drawJets(ctx, s) {
 
 // FRENESI: a faixa vermelha no chão por onde o CHOP vai passar (pisca durante o aviso; setas correm na direção da investida)
 function drawFrenzyLane(ctx, b, time) {
-  if ((b.mode !== 'frenzyWind' && b.mode !== 'frenzyDash') || !b.lane || !b.dash) return
+  const wind = b.mode === 'frenzyWind' || b.mode === 'chargeWind' // (chargeWind/charge = a investida do Planck)
+  if ((!wind && b.mode !== 'frenzyDash' && b.mode !== 'charge') || !b.lane || !b.dash) return
   const u = 1 / PX_TILE, { dx, dy } = b.dash, { x0, y0, x1, y1 } = b.lane
-  const wind = b.mode === 'frenzyWind'
   const alpha = wind ? 0.2 + 0.13 * Math.sin(time * 26) : 0.14
   const lx0 = Math.min(x0, x1) + 0.5 - BOSS.half, lx1 = Math.max(x0, x1) + 0.5 + BOSS.half
   const ly0 = Math.min(y0, y1) + 0.5 - BOSS.half, ly1 = Math.max(y0, y1) + 0.5 + BOSS.half
@@ -940,6 +952,27 @@ function drawPowerupBox(ctx, pu, time, lift) {
 // Inimigo com arte: marchinha (pulinho duro + balanço), espelha quando anda pra esquerda,
 // e ao morrer pisca branco, achata e some.
 const ENEMY_H = { marine: 1.15, sarge: 1.25 } // o sargento é maior
+const DINOS = new Set(['raptor', 'trike'])
+// a arte dos dinos olha pra DIREITA; pra cima/baixo continua olhando pro último lado
+const dinoFace = (e) => (e.face = e.dir === 'left' ? -1 : e.dir === 'right' ? 1 : (e.face ?? 1))
+
+// OVO (pixel): balança de leve; perto de chocar troca pro ovo rachado (com o olhinho) e treme forte
+function drawEggSprite(ctx, e, time, img) {
+  const hatching = e.hatchT != null && e.hatchT < EGG.wobble
+  const crack = hatching ? sprite('egg_crack') ?? img : img
+  const [w, h] = sizeByH(crack, 0.6)
+  const dying = e.alive ? 0 : Math.min(1, e.deathT / 0.6)
+  const feetY = e.y + 0.92
+  ctx.save()
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'
+  ctx.beginPath(); ctx.ellipse(e.x + 0.5, feetY, 0.22 * (1 - dying), 0.06, 0, 0, Math.PI * 2); ctx.fill()
+  ctx.translate(e.x + 0.5, feetY)
+  ctx.rotate(hatching ? Math.sin(time * 40) * 0.14 : Math.sin(time * 2 + e.x) * 0.03)
+  ctx.scale(1 + dying * 0.3, 1 - dying * 0.7)
+  ctx.globalAlpha = dying ? 1 - dying : 1
+  blit(ctx, crack, -w / 2, -h, w, h)
+  ctx.restore()
+}
 
 // desenha o inimigo em partes, cada uma no quadro certo da caminhada (só deslocamentos de pixel inteiro)
 function drawRigged(ctx, img, rig, e, w, h) {
@@ -982,7 +1015,7 @@ function drawEnemySprite(ctx, e, time, img) {
   const tilt = e.alive && !rig ? Math.sin(phase) * (heavy ? 0.09 : 0.06) : 0
   const breathe = heavy && e.alive ? 1 + Math.sin(e.walkT * 2.5) * 0.04 : 1
   const stomp = heavy && e.alive ? 0.92 + k * 0.08 : 1 // amassa ao pisar
-  const flip = !rig && e.dir === 'left' ? -1 : 1
+  const flip = rig ? 1 : DINOS.has(e.type) ? dinoFace(e) : e.dir === 'left' ? -1 : 1
 
   ctx.save()
   ctx.fillStyle = 'rgba(0,0,0,0.3)'
@@ -1019,6 +1052,7 @@ function drawEnemySprite(ctx, e, time, img) {
 function drawEnemy(ctx, e, time) {
   if (!e.alive && e.deathT > 0.6) return
   const art = sprite(`enemy_${e.type}`)
+  if (art && e.type === 'egg') return drawEggSprite(ctx, e, time, art)
   if (art) return drawEnemySprite(ctx, e, time, art)
   const dying = e.alive ? 0 : e.deathT / 0.6
   const bob = Math.sin(e.walkT * 8) * 0.04
@@ -1028,6 +1062,7 @@ function drawEnemy(ctx, e, time) {
   ctx.translate(cx, cy)
   ctx.scale(1 + dying * 0.4, 1 - dying * 0.6)
 
+  if (e.type === 'raptor' || e.type === 'trike' || e.type === 'egg') { ctx.restore(); return drawDino(ctx, e, time, dying) }
   if (e.type === 'marine') {
     // Blue Marine (provisório): ovinho azul com quepe branco de marinheiro
     ctx.fillStyle = dying ? '#fff' : '#2f5fd0'
@@ -1404,5 +1439,359 @@ function drawPlayerBody(ctx, p, time) {
       }
     }
   }
+  ctx.restore()
+}
+
+
+// ================= MUNDO 2 (dinossauros): desenhos provisórios em código, até chegar a arte em pixel =================
+
+// pixel grosso: arredonda pra grade de 1/24 de casa (cara de pixel art mesmo desenhado em código)
+const Q = 1 / 24
+const qx = (v) => Math.round(v / Q) * Q
+function qrect(ctx, x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(qx(x), qx(y), Math.max(Q, qx(w)), Math.max(Q, qx(h))) }
+
+// CIPÓ: folhinhas e um cipó enrolado por cima do arbusto (mostra quais voltam a crescer)
+function drawVineMark(ctx, x, y) {
+  for (const [ox, oy, c] of [[0.18, 0.2, '#2f7a2c'], [0.3, 0.32, '#2f7a2c'], [0.42, 0.24, '#2f7a2c'], [0.55, 0.38, '#2f7a2c'], [0.68, 0.28, '#2f7a2c'], [0.78, 0.42, '#2f7a2c']]) {
+    qrect(ctx, x + ox, y + oy, Q * 2, Q * 2, c)
+  }
+  for (const [ox, oy] of [[0.24, 0.14], [0.6, 0.2], [0.8, 0.34], [0.36, 0.42]]) {
+    qrect(ctx, x + ox, y + oy, Q * 3, Q * 2, '#8fdc5c')
+    qrect(ctx, x + ox + Q, y + oy - Q, Q, Q, '#c8ff8a')
+  }
+}
+
+// broto: o cipó vai voltar a crescer aqui (cresce durante VINE.sprout segundos; pisca no final)
+function drawSprout(ctx, g, time) {
+  const k = 1 - Math.max(0, g.t) / VINE.sprout // 0 -> 1
+  const blink = k > 0.7 && Math.sin(time * 30) > 0 ? 0.55 : 1
+  const cx = g.x + 0.5, base = g.y + 0.82
+  ctx.save()
+  ctx.globalAlpha = blink
+  qrect(ctx, cx - 0.3, base - Q, 0.6, Q * 2, 'rgba(40, 30, 10, 0.35)')
+  const h = 0.15 + k * 0.5
+  for (const [ox, lean] of [[-0.18, -1], [0, 0], [0.18, 1]]) {
+    qrect(ctx, cx + ox - Q / 2, base - h, Q, h, '#3f8f3a')
+    qrect(ctx, cx + ox + lean * Q * 1.5 - Q, base - h - Q, Q * 3, Q * 2, '#79c25a')
+  }
+  ctx.restore()
+}
+
+// PICHE: manchas pretas brilhantes no chão (só onde está livre), com bolhinhas
+function drawTar(ctx, s) {
+  for (const k of s.tar) {
+    const [x, y] = k.split(',').map(Number)
+    if (s.level.tiles[y * s.level.cols + x] !== FLOOR) continue
+    const seed = (x * 7 + y * 13) % 5
+    ctx.fillStyle = '#17110f'
+    ctx.beginPath(); ctx.ellipse(x + 0.5, y + 0.55, 0.47, 0.4, seed * 0.3, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#2a201c'
+    ctx.beginPath(); ctx.ellipse(x + 0.45, y + 0.5, 0.33, 0.26, seed * 0.3, 0, Math.PI * 2); ctx.fill()
+    qrect(ctx, x + 0.3, y + 0.36, Q * 4, Q, 'rgba(255, 255, 255, 0.35)') // brilho
+    const ph = (s.time * 0.7 + seed * 0.37) % 1
+    if (ph < 0.5) { const r = 0.04 + ph * 0.14; ctx.strokeStyle = 'rgba(120, 100, 90, 0.7)'; ctx.lineWidth = Q; ctx.beginPath(); ctx.arc(x + 0.6, y + 0.6, r, 0, Math.PI * 2); ctx.stroke() }
+  }
+}
+
+// PEDRA DE LAVA: a sombra no chão cresce e escurece (e um X vermelho pisca no fim)
+function drawRockShadows(ctx, s) {
+  for (const r of s.rocks ?? []) {
+    if (r.state !== 'warn') continue
+    const k = Math.min(1, r.t / ROCK.warn)
+    const cx = r.x + 0.5, cy = r.y + 0.6
+    ctx.fillStyle = `rgba(0, 0, 0, ${0.15 + k * 0.4})`
+    ctx.beginPath(); ctx.ellipse(cx, cy, 0.15 + k * 0.3, 0.08 + k * 0.17, 0, 0, Math.PI * 2); ctx.fill()
+    if (k > 0.55 && Math.sin(s.time * 28) > -0.2) {
+      ctx.strokeStyle = 'rgba(255, 80, 40, 0.85)'; ctx.lineWidth = Q * 1.5
+      ctx.beginPath(); ctx.moveTo(cx - 0.18, cy - 0.12); ctx.lineTo(cx + 0.18, cy + 0.12); ctx.moveTo(cx + 0.18, cy - 0.12); ctx.lineTo(cx - 0.18, cy + 0.12); ctx.stroke()
+    }
+  }
+}
+// a pedra caindo (nos últimos instantes do aviso) e a cratera quente depois do impacto
+function drawRocks(ctx, s) {
+  for (const r of s.rocks ?? []) {
+    const cx = r.x + 0.5
+    if (r.state === 'warn') {
+      const left = ROCK.warn - r.t
+      if (left > 0.45) continue
+      const fall = left / 0.45 // 1 = lá em cima, 0 = no chão
+      const y = r.y + 0.55 - fall * 4.5
+      drawLavaRock(ctx, cx, y, 0.32, s.time + r.seed * 10)
+    } else {
+      const k = r.t / ROCK.dust
+      ctx.save()
+      ctx.globalAlpha = 1 - k
+      ctx.fillStyle = '#2b1d18'
+      ctx.beginPath(); ctx.ellipse(cx, r.y + 0.62, 0.36, 0.2, 0, 0, Math.PI * 2); ctx.fill()
+      drawLavaRock(ctx, cx, r.y + 0.55, 0.28, s.time)
+      ctx.restore()
+    }
+  }
+}
+function drawLavaRock(ctx, cx, cy, rad, t) {
+  ctx.fillStyle = '#3b2a26'
+  ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = '#5a3f36'
+  ctx.beginPath(); ctx.arc(cx - rad * 0.2, cy - rad * 0.25, rad * 0.6, 0, Math.PI * 2); ctx.fill()
+  const glow = 0.6 + 0.4 * Math.sin(t * 12)
+  qrect(ctx, cx - rad * 0.5, cy, Q * 3, Q, `rgba(255, 140, 40, ${glow})`)
+  qrect(ctx, cx + rad * 0.1, cy + rad * 0.3, Q * 2, Q, `rgba(255, 200, 80, ${glow})`)
+  qrect(ctx, cx + rad * 0.3, cy - rad * 0.3, Q, Q * 2, `rgba(255, 120, 30, ${glow})`)
+}
+
+// DINOS provisórios: raptor (verde, rápido), tricerátops (laranja, com chifres) e o ovo (tremendo antes de chocar)
+function drawDino(ctx, e, time, dying) {
+  const feet = e.y + 0.9
+  const cx = e.x + 0.5
+  ctx.save()
+  ctx.globalAlpha = dying ? 1 - dying : e.hurtT > 0 && Math.sin(time * 40) > 0 ? 0.4 : 1
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'
+  ctx.beginPath(); ctx.ellipse(cx, feet, 0.3, 0.07, 0, 0, Math.PI * 2); ctx.fill()
+  if (e.type === 'egg') {
+    const wob = e.hatchT != null && e.hatchT < EGG.wobble ? Math.sin(time * 40) * 0.12 : Math.sin(time * 2 + e.x) * 0.02
+    ctx.translate(cx, feet)
+    ctx.rotate(wob)
+    ctx.fillStyle = '#efe6c8'
+    ctx.beginPath(); ctx.ellipse(0, -0.3, 0.24, 0.31, 0, 0, Math.PI * 2); ctx.fill()
+    for (const [ox, oy] of [[-0.1, -0.42], [0.08, -0.3], [-0.04, -0.16], [0.12, -0.5]]) qrect(ctx, ox, oy, Q * 2, Q * 2, '#7fb04a')
+    qrect(ctx, -0.12, -0.52, Q * 2, Q * 3, 'rgba(255,255,255,0.7)')
+    if (e.hatchT != null && e.hatchT < EGG.wobble) { ctx.strokeStyle = '#4a3a20'; ctx.lineWidth = Q; ctx.beginPath(); ctx.moveTo(-0.15, -0.32); ctx.lineTo(-0.05, -0.24); ctx.lineTo(0.05, -0.34); ctx.lineTo(0.15, -0.26); ctx.stroke() }
+    ctx.restore()
+    return
+  }
+  const face = e.dir === 'left' ? -1 : e.dir === 'right' ? 1 : (e.face ?? 1)
+  e.face = face
+  const step = Math.sin(e.walkT * (e.type === 'raptor' ? 14 : 8))
+  ctx.translate(cx, feet - Math.abs(step) * 0.04)
+  ctx.scale(face * (1 + (dying || 0) * 0.3), 1 - (dying || 0) * 0.6)
+  if (e.type === 'raptor') {
+    const body = dying ? '#fff' : '#4f9a43', dark = '#2f6a2a', belly = '#d9e7a0'
+    qrect(ctx, -0.42, -0.5, 0.34, 0.08, dark)            // cauda
+    qrect(ctx, -0.22, -0.56, 0.4, 0.26, body)            // corpo
+    qrect(ctx, -0.12, -0.36, 0.26, 0.08, belly)
+    qrect(ctx, 0.12, -0.78, 0.28, 0.2, body)             // cabeça
+    qrect(ctx, 0.3, -0.66, 0.14, 0.06, '#f6f1e0')        // dentes
+    qrect(ctx, 0.24, -0.74, Q * 2, Q * 2, '#ffe14a')     // olho
+    qrect(ctx, 0.26, -0.72, Q, Q, '#1a1a1a')
+    for (const [ox, k] of [[-0.12, 1], [0.06, -1]]) qrect(ctx, ox + step * k * 0.05, -0.3, 0.07, 0.3, dark) // pernas
+    qrect(ctx, -0.12, -0.6, Q * 2, Q * 2, '#e85a3a')     // listrinhas
+    qrect(ctx, 0.02, -0.6, Q * 2, Q * 2, '#e85a3a')
+  } else {
+    const body = dying ? '#fff' : e.angry ? '#d9573a' : '#d98a3a', dark = '#8a4a1e'
+    qrect(ctx, -0.42, -0.5, 0.14, 0.1, dark)             // cauda
+    qrect(ctx, -0.32, -0.62, 0.52, 0.36, body)           // corpo
+    qrect(ctx, 0.16, -0.66, 0.2, 0.3, '#e9c46a')         // gola (escudo)
+    qrect(ctx, 0.22, -0.5, 0.22, 0.18, body)             // cara
+    qrect(ctx, 0.4, -0.62, 0.12, Q * 2, '#f6f1e0')       // chifres
+    qrect(ctx, 0.36, -0.74, 0.12, Q * 2, '#f6f1e0')
+    qrect(ctx, 0.3, -0.48, Q * 2, Q * 2, '#1a1a1a')      // olho
+    for (const [ox, k] of [[-0.26, 1], [-0.06, -1], [0.1, 1]]) qrect(ctx, ox + step * k * 0.03, -0.28, 0.1, 0.28, dark)
+  }
+  ctx.restore()
+}
+
+// PORTAL DO TEMPO no meio do templo: gira forte na entrada do Planck e fica fraquinho depois (enfeite)
+function drawPortal(ctx, s) {
+  const b = s.boss
+  const cx = (s.level.cols) / 2, cy = (s.level.rows) / 2
+  const intro = b.mode === 'intro' ? Math.min(1, b.introT / PLANCK.introOpen) : 0
+  const strength = b.mode === 'intro' ? intro : b.alive ? 0.25 : 0.6
+  ctx.save()
+  ctx.globalAlpha = strength
+  for (let i = 0; i < 4; i++) {
+    const r = 1.4 - i * 0.3
+    ctx.strokeStyle = i % 2 ? 'rgba(255, 120, 230, 0.8)' : 'rgba(170, 110, 255, 0.85)'
+    ctx.lineWidth = 0.12
+    ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 0.55, 0, s.time * (2 + i) % (Math.PI * 2), s.time * (2 + i) % (Math.PI * 2) + Math.PI * 1.4); ctx.stroke()
+  }
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 1.4)
+  g.addColorStop(0, 'rgba(255, 200, 250, 0.55)'); g.addColorStop(1, 'rgba(120, 60, 220, 0)')
+  ctx.fillStyle = g
+  ctx.beginPath(); ctx.ellipse(cx, cy, 1.4, 0.8, 0, 0, Math.PI * 2); ctx.fill()
+  ctx.restore()
+}
+
+// PLANCK desenhado em código (reserva, se a arte pixel não carregar / estilo pintado): o dinossauro do avatar dele, de lado,
+// com pescoço comprido, capacete roxo da Pyth com o P, monóculo, toga branca com a faixa grega, tatuagens rosa e o
+// orbe rosa na mão. Olha pro lado do jogador, pisca branco ao levar dano, fica avermelhado furioso, treme antes da
+// investida, estrelinhas quando tonto, bolha rosa meditando.
+const PLANCK_H = 2.3 // altura do desenho, em casas
+// arte pixel do Planck (sprites.js planckFrames): onde ficam o pé (meio, embaixo), o monóculo e o orbe em cada pose,
+// em pixels da arte; as poses olham pra DIREITA
+const PLANCK_ART = [
+  { foot: 38, eye: [44, 23], orb: [61, 51], head: [45, 12] }, // 1: normal
+  { foot: 38, eye: [72, 21], orb: [73, 51], head: [70, 10] }, // 2: laser do monóculo
+  { foot: 38, eye: [24, 23], orb: [64, 18], head: [35, 10] }, // 3: orbe erguido
+]
+const planckPose = (b) => (b.mode === 'laserWind' || b.mode === 'laserFire' ? 1 : b.mode === 'orbWind' ? 2 : 0)
+function drawPlanckBody(ctx, b, time, flash) {
+  const W = flash ? '#ffffff' : null
+  const c = (col) => W ?? col
+  const mad = b.angry && Math.sin(time * 6) > -0.6 // furioso: a pele puxa pro vermelho, pulsando
+  const grey = c(mad ? '#c99a9c' : '#b9bcc4'), greyD = c(mad ? '#8e5e62' : '#7e828d'), greyL = c(mad ? '#e8c4c4' : '#dfe1e6'), out = c('#2b2c33')
+  const purple = c('#7b3fe4'), purpleD = c('#4f22a8'), pink = c('#ff5fd2'), white = c('#f4f2ee'), toga = c('#e9e5dc')
+  const walk = b.mode === 'walk' || b.mode === 'charge' ? Math.sin(b.walkT * (b.mode === 'charge' ? 22 : 9)) : 0
+  const R = (x, y, w, h, col) => qrect(ctx, x, y, w, h, col)
+  // cauda
+  R(-0.95, -0.62, 0.42, 0.16, out); R(-0.92, -0.6, 0.4, 0.11, grey)
+  R(-1.12, -0.52, 0.22, 0.1, out); R(-1.1, -0.5, 0.2, 0.06, greyD)
+  // pernas (passo)
+  for (const [lx, k] of [[-0.42, 1], [0.08, -1]]) {
+    const o = walk * k * 0.06
+    R(lx + o - 0.02, -0.42, 0.24, 0.44, out); R(lx + o, -0.42, 0.2, 0.4, greyD)
+    R(lx + o - 0.02, -0.04, 0.26, 0.06, out)
+  }
+  // corpo + toga
+  R(-0.62, -1.08, 0.98, 0.7, out); R(-0.58, -1.04, 0.9, 0.62, grey)
+  R(-0.6, -0.96, 0.92, 0.5, toga); R(-0.6, -0.6, 0.92, 0.06, c('#c9a227')) // faixa dourada da toga
+  for (let i = 0; i < 7; i++) R(-0.56 + i * 0.13, -0.56, 0.06, 0.04, purple) // padrão grego
+  R(-0.2, -1.04, 0.1, 0.5, c('#d8d2c4')) // dobra da toga
+  // pescoço comprido (com tatuagens rosa)
+  R(0.12, -1.86, 0.3, 0.86, out); R(0.15, -1.84, 0.24, 0.84, grey)
+  R(0.16, -1.84, 0.06, 0.84, greyL)
+  R(0.24, -1.6, 0.1, 0.05, pink); R(0.2, -1.4, 0.14, 0.04, pink); R(0.26, -1.22, 0.08, 0.06, pink)
+  // cabeça (focinho comprido pra frente)
+  R(0.08, -2.22, 0.74, 0.42, out); R(0.11, -2.19, 0.68, 0.36, grey)
+  R(0.52, -1.98, 0.3, 0.06, greyD) // boca
+  R(0.66, -2.12, Q * 2, Q * 2, greyD) // narina
+  // capacete roxo com a faixa e o P
+  R(0.06, -2.36, 0.6, 0.22, out); R(0.09, -2.33, 0.54, 0.18, purple)
+  R(0.09, -2.2, 0.54, 0.05, purpleD)
+  R(0.36, -2.31, 0.12, 0.12, white); R(0.39, -2.28, 0.06, 0.06, purple); R(0.39, -2.28, Q, 0.1, purple) // o "P"
+  // olho com o MONÓCULO (aro escuro, lente clara e a correntinha)
+  R(0.28, -2.12, 0.18, 0.18, out); R(0.3, -2.1, 0.14, 0.14, c('#e8f4ff'))
+  R(0.34, -2.06, 0.06, 0.06, out)
+  R(0.3, -1.94, Q, 0.2, c('#c9a227'))
+  // braço com o ORBE rosa
+  R(0.26, -0.98, 0.3, 0.12, out); R(0.28, -0.96, 0.26, 0.08, grey)
+  const glow = 0.75 + 0.25 * Math.sin(time * 4)
+  if (!flash) {
+    const g = ctx.createRadialGradient(0.66, -0.98, 0, 0.66, -0.98, 0.32)
+    g.addColorStop(0, `rgba(255, 210, 250, ${glow})`); g.addColorStop(1, 'rgba(255, 90, 220, 0)')
+    ctx.fillStyle = g; ctx.fillRect(0.34, -1.3, 0.64, 0.64)
+  }
+  R(0.56, -1.08, 0.2, 0.2, out); R(0.58, -1.06, 0.16, 0.16, pink); R(0.6, -1.04, Q * 2, Q * 2, c('#ffd6f6'))
+}
+function drawPlanck(ctx, b, time) {
+  if (!b.alive && b.deathT > 1.4) return
+  if (b.mode === 'intro' && b.introT < PLANCK.introOpen) return // ainda dentro do portal
+  const h = PLANCK_H
+  const dying = b.alive ? 0 : b.deathT / 1.4
+  const appear = b.mode === 'intro' ? Math.min(1, (b.introT - PLANCK.introOpen) / 0.8) : 1
+  const flash = b.hurtT > 0 && Math.sin(time * 40) > 0
+  const tremble = b.mode === 'chargeWind' || b.mode === 'orbWind' ? Math.sin(time * 90) * 0.05 : 0
+  const sway = b.mode === 'stun' ? Math.sin(time * 7) * 0.07 : 0
+  const bob = b.mode === 'walk' ? Math.abs(Math.sin(b.walkT * 5)) * -0.04 : 0
+  const face = b.face > 0 ? 1 : -1
+  const feetX = b.x + 0.5, feetY = b.y + 0.5 + 0.85
+  const frames = planckFrames()
+  const pose = planckPose(b)
+  const img = frames?.[pose]
+  const A = PLANCK_ART[pose]
+  // ponto da arte (em pixels) -> posição no mapa, já virado pro lado certo
+  const at = ([px, py]) => [feetX + face * (px - A.foot) / PX_TILE, feetY - (img.naturalHeight - py) / PX_TILE]
+  const mad = b.angry && Math.sin(time * 6) > -0.6
+  const paint = (ox, oy, alpha) => {
+    ctx.save()
+    ctx.translate(feetX + tremble + ox, feetY + bob + oy)
+    ctx.globalAlpha = alpha * appear * (1 - dying)
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'
+    ctx.beginPath(); ctx.ellipse(0, 0, 0.85, 0.15, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.rotate(sway + dying * 1.2)
+    ctx.scale(face * (1 - dying * 0.4), (1 - dying * 0.4) * appear)
+    if (img) {
+      const pic = flash ? tinted(img, '#ffffff', 0.9, 'source-atop') : mad ? tinted(img, 'rgb(235, 60, 60)', 0.18, 'source-atop') : img
+      blit(ctx, pic, -A.foot / PX_TILE, -img.naturalHeight / PX_TILE, img.naturalWidth / PX_TILE, img.naturalHeight / PX_TILE)
+    } else drawPlanckBody(ctx, b, time, flash)
+    ctx.restore()
+  }
+  if (b.mode === 'charge' && b.dash) { paint(-b.dash.dx * 1.0, -b.dash.dy * 1.0, 0.15); paint(-b.dash.dx * 0.5, -b.dash.dy * 0.5, 0.28) }
+  paint(0, 0, 1)
+  const [eyeX, eyeY] = img ? at(A.eye) : [feetX + face * 0.37, feetY - 2.03]
+  // monóculo brilhando (aviso do laser)
+  if (b.mode === 'laserWind' || b.mode === 'laserFire') {
+    const k = b.mode === 'laserFire' ? 1 : 0.5 + 0.5 * Math.sin(time * 30)
+    const g = ctx.createRadialGradient(eyeX, eyeY, 0, eyeX, eyeY, 0.5)
+    g.addColorStop(0, `rgba(255, 240, 255, ${k})`); g.addColorStop(1, 'rgba(255, 120, 230, 0)')
+    ctx.fillStyle = g; ctx.fillRect(eyeX - 0.5, eyeY - 0.5, 1, 1)
+  }
+  // orbe erguido (aviso do tempo parado)
+  if (b.mode === 'orbWind') {
+    const k = 1 - b.t / PLANCK.orbWind
+    const [ox, oy] = img ? at(A.orb) : [feetX + face * 0.66, feetY - 1.0 - k * 1.3]
+    const r = 0.18 + k * 0.25 + Math.sin(time * 20) * 0.03
+    const g = ctx.createRadialGradient(ox, oy, 0, ox, oy, r * 2.5)
+    g.addColorStop(0, 'rgba(255, 230, 255, 1)'); g.addColorStop(0.35, 'rgba(255, 110, 230, 0.8)'); g.addColorStop(1, 'rgba(160, 80, 255, 0)')
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ox, oy, r * 2.5, 0, Math.PI * 2); ctx.fill()
+  }
+  // bolha do orbe (meditando, invencível, enquanto os raptors atacam)
+  if (b.mode === 'shield') {
+    const r = 1.3 + Math.sin(time * 3) * 0.05
+    const by = feetY - h * 0.48
+    ctx.save()
+    ctx.fillStyle = 'rgba(255, 120, 230, 0.16)'
+    ctx.strokeStyle = `rgba(255, 170, 240, ${0.6 + 0.3 * Math.sin(time * 5)})`
+    ctx.lineWidth = 0.07
+    ctx.beginPath(); ctx.arc(feetX, by, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+    qrect(ctx, feetX - r * 0.55, by - r * 0.6, Q * 4, Q * 2, 'rgba(255,255,255,0.7)')
+    ctx.restore()
+  }
+  // tonto: estrelinhas girando em volta da cabeça
+  if (b.mode === 'stun') {
+    for (let i = 0; i < 3; i++) {
+      const a = time * 5 + (i * Math.PI * 2) / 3
+      const [hx, hy] = img ? at(A.head) : [feetX + face * 0.4, feetY - 2.25]
+      const sx = hx + Math.cos(a) * 0.55, sy = hy - 0.2 + Math.sin(a) * 0.16
+      qrect(ctx, sx - Q * 3, sy - Q, Q * 6, Q * 2, '#ffe27a'); qrect(ctx, sx - Q, sy - Q * 3, Q * 2, Q * 6, '#ffe27a')
+    }
+  }
+}
+
+// LASER DO MONÓCULO: no aviso, uma linha fina tracejada pela linha/coluna; no tiro, o raio rosa grosso
+function drawLaser(ctx, b, time) {
+  if (!b.alive || !b.laser || (b.mode !== 'laserWind' && b.mode !== 'laserFire')) return
+  const { tiles } = b.laser
+  if (!tiles.length) return
+  const fire = b.mode === 'laserFire'
+  const first = tiles[0], last = tiles[tiles.length - 1]
+  const x0 = Math.min(first[0], last[0]), x1 = Math.max(first[0], last[0]) + 1
+  const y0 = Math.min(first[1], last[1]), y1 = Math.max(first[1], last[1]) + 1
+  const horiz = b.laser.horiz
+  ctx.save()
+  if (!fire) {
+    ctx.fillStyle = `rgba(255, 90, 210, ${0.12 + 0.08 * Math.sin(time * 24)})`
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0)
+    ctx.fillStyle = 'rgba(255, 140, 230, 0.85)'
+    for (let t = (time * 6) % 0.5; t < (horiz ? x1 - x0 : y1 - y0); t += 0.5) {
+      if (horiz) ctx.fillRect(x0 + t, y0 + 0.5 - Q / 2, 0.25, Q)
+      else ctx.fillRect(x0 + 0.5 - Q / 2, y0 + t, Q, 0.25)
+    }
+  } else {
+    const k = b.t / PLANCK.laserTime
+    const thick = 0.7 * Math.min(1, k * 4)
+    const g = horiz ? ctx.createLinearGradient(0, y0, 0, y1) : ctx.createLinearGradient(x0, 0, x1, 0)
+    g.addColorStop(0, 'rgba(255, 80, 220, 0)'); g.addColorStop(0.3, 'rgba(255, 90, 220, 0.85)'); g.addColorStop(0.5, 'rgba(255, 245, 255, 1)'); g.addColorStop(0.7, 'rgba(255, 90, 220, 0.85)'); g.addColorStop(1, 'rgba(255, 80, 220, 0)')
+    ctx.fillStyle = g
+    if (horiz) ctx.fillRect(x0, y0 + 0.5 - thick / 2, x1 - x0, thick)
+    else ctx.fillRect(x0 + 0.5 - thick / 2, y0, thick, y1 - y0)
+  }
+  ctx.restore()
+}
+
+// TEMPO PARADO: a arena fica roxa/acinzentada, com um relógio de anéis e o contorno pulsando
+function drawTimeStop(ctx, s) {
+  const { cols, rows } = s.level
+  const k = Math.min(1, s.timeStop / PLANCK.timeStop)
+  ctx.save()
+  ctx.fillStyle = `rgba(90, 40, 140, ${0.22 + 0.06 * Math.sin(s.time * 8)})`
+  ctx.fillRect(0, 0, cols, rows)
+  ctx.strokeStyle = `rgba(255, 150, 235, ${0.35 + 0.25 * Math.sin(s.time * 10)})`
+  ctx.lineWidth = 0.12
+  ctx.strokeRect(0.06, 0.06, cols - 0.12, rows - 0.12)
+  // ponteiro do relógio girando ao contrário no meio (mostra quanto falta)
+  const cx = cols / 2, cy = rows / 2
+  ctx.strokeStyle = 'rgba(255, 220, 250, 0.35)'
+  ctx.lineWidth = 0.08
+  ctx.beginPath(); ctx.arc(cx, cy, 2.2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke()
   ctx.restore()
 }

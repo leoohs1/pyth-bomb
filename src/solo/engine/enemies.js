@@ -10,6 +10,11 @@
 //   (também explode na hora se encostar no jogador ou se levar fogo de novo).
 // - Caranguejo Pirata: anda de LADO como caranguejo de verdade (prefere andar pra esquerda/direita e
 //   nunca vira de costas) e persegue o jogador quando ele está por perto (o Bear da fase 2).
+// MUNDO 2 (dinossauros):
+// - Raptor: rápido e esperto, persegue quem chega perto (o perigo de verdade da selva).
+// - Trike (tricerátops): marcha em linha reta como o Blue Marine, mas é tanque: aguenta 2 explosões e depois fica bravo.
+// - Ovo: parado e inofensivo; depois de um tempo (mais rápido se você chega perto) treme e CHOCA um raptor.
+//   Explodir o ovo antes resolve. Conta como inimigo (a porta só abre sem ovos).
 // Os FUDs continuam existindo: é o que o chefe (o Tubarão) solta na arena.
 import { FLOOR } from './constants.js'
 import { tileAt } from './level.js'
@@ -26,7 +31,17 @@ export const ENEMY_TYPES = {
   fud: { name: 'FUD', speed: 1.5, turnChance: 0.3, chase: 0 },
   bear: { name: 'Bear', speed: 1.9, turnChance: 0.3, chase: 0.75 },
   rug: { name: 'Rug Pull', speed: 2.7, turnChance: 0.5, chase: 0 },
+  raptor: { name: 'Raptor', speed: 2.45, turnChance: 0.35, chase: 0.7, chaseRange: 6 },
+  trike: { name: 'Trike', speed: 1.35, turnChance: 0, chase: 0, hp: 2 },
+  egg: { name: 'Dino Egg', speed: 0, still: true, harmless: true, hatch: [16, 34], hatchNear: 3 },
 }
+
+// o ovo choca: quanto tempo treme antes (aviso) e quanto mais rápido o relógio corre com o jogador perto
+export const EGG = { wobble: 1.6, nearRate: 2.5 }
+
+// PICHE (fase 2 do mundo 2): quanto da velocidade sobra pisando nele
+export const TAR_SLOW = 0.5
+export const onTar = (s, x, y) => !!s.tar && s.tar.has(Math.round(x) + ',' + Math.round(y))
 
 const DIRS = {
   up: { dx: 0, dy: -1 },
@@ -37,8 +52,10 @@ const DIRS = {
 const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' }
 
 export function makeEnemy(type, x, y) {
-  const hp = ENEMY_TYPES[type].hp ?? 1
-  return { type, x, y, tx: x, ty: y, dir: null, alive: true, deathT: 0, walkT: Math.random() * 10, hp, hurtT: 0, angry: false, bombT: null } // bombT: segundos que faltam pra cabeça-bomba explodir (null = ainda não virou bomba)
+  const kind = ENEMY_TYPES[type]
+  const hp = kind.hp ?? 1
+  const hatchT = kind.hatch ? kind.hatch[0] + Math.random() * (kind.hatch[1] - kind.hatch[0]) : null
+  return { hatchT, type, x, y, tx: x, ty: y, dir: null, alive: true, deathT: 0, walkT: Math.random() * 10, hp, hurtT: 0, angry: false, bombT: null } // bombT: segundos que faltam pra cabeça-bomba explodir (null = ainda não virou bomba)
 }
 
 function open(s, x, y) {
@@ -74,8 +91,19 @@ export function updateEnemy(s, e, dt, random = Math.random) {
   if (!e.alive) { e.deathT += dt; return }
   e.walkT += dt
   e.hurtT = Math.max(0, e.hurtT - dt)
+  if (ENEMY_TYPES[e.type].still) { // ovo: só o relógio de chocar (corre mais rápido com o jogador perto)
+    const p = s.player
+    const near = p.alive && Math.abs(p.x - e.x) + Math.abs(p.y - e.y) <= ENEMY_TYPES[e.type].hatchNear
+    e.hatchT -= dt * (near ? EGG.nearRate : 1) * (s.timeStop > 0 ? 0 : 1)
+    if (e.hatchT <= 0) { // chocou: vira um raptor ali mesmo
+      e.type = 'raptor'; e.hp = 1; e.hatchT = null; e.hurtT = 0.6; e.dir = null
+      s.events.push({ type: 'hatch', x: e.x, y: e.y })
+    }
+    return
+  }
+  if (s.timeStop > 0) return // o orbe do Planck parou o tempo: os bichos congelam
   if (e.bombT != null) e.bombT -= dt
-  let step = (e.bombT != null ? BOMBHEAD_KIND : ENEMY_TYPES[e.type]).speed * (e.angry ? 1.4 : 1) * dt
+  let step = (e.bombT != null ? BOMBHEAD_KIND : ENEMY_TYPES[e.type]).speed * (e.angry ? 1.4 : 1) * dt * (onTar(s, e.x, e.y) ? TAR_SLOW + 0.15 : 1)
 
   // chegou no centro de uma casa: escolhe pra onde ir
   if (e.x === e.tx && e.y === e.ty) {

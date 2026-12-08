@@ -5,7 +5,7 @@ import { setMusicSilenced, setMusicStartFade, setMusicTrack } from '../music'
 import { setSoundTheme } from '../sound'
 import { createSoloSfx } from './sfx.js'
 import { COLS, ROWS, STEP, START_LIVES, PLAYER_SPEED, SPEED_STEP, MAX_BOMBS, MAX_RANGE, MAX_SPEED } from './engine/constants.js'
-import { LEVELS } from './engine/levels.js'
+import { LEVELS, WORLD, WORLD_TEXT } from './engine/levels.js'
 import {
   createGame, nextLevel, retryLevel, restartLevel, update, enemiesLeft, doorOpen, levelInfo, placeTestChest,
   chestNear, chestDone, beginChest, finishChest, dismissChest, isPaused,
@@ -13,6 +13,7 @@ import {
 import { openChest } from './chest/index.js'
 import { createControls, bindKeyboard } from './engine/input.js'
 import { BOSS } from './engine/boss.js'
+import { PLANCK } from './engine/planck.js'
 import { draw } from './engine/render.js'
 import SoloMap from './SoloMap.jsx'
 import { TouchPad, TouchButtons } from './TouchControls.jsx'
@@ -109,6 +110,11 @@ const DEATH_LINES = {
   crab: ['Pinched by a pirate crab.', 'Crabs walk sideways. You walked into it.'],
   rug: ['Rug pulled. Classic.', 'Never trust a rug.'],
   water: ['Swept away by the tide.', 'Wet floor. Very wet.', 'CHOP sends the tide to collect.', 'The sea wants its money back.'],
+  raptor: ['Clever girl.', 'Outrun by a raptor.', 'The raptor was faster. They always are.'],
+  trike: ['Trampled by a trike.', 'Three horns, zero mercy.'],
+  rock: ['The volcano had other plans.', 'Watch the shadows.', 'Hit by a falling rock. Look up next time.'],
+  laser: ['PLANCK saw right through you.', 'Monocle laser. Very classy. Very deadly.'],
+  planck: ['PLANCK was here first. 66 million years first.', 'Stomped by a philosopher.', 'PLANCK says: time is up.'],
   boss: ['CHOP collected.', 'Margin called by a shark.', 'You owed CHOP. The interest was brutal.', 'CHOP says: pay up.'],
   any: ['Rekt.', 'Liquidated.', 'Should have done your own research.', 'Not financial advice.', 'GG. Go again.'],
 }
@@ -144,7 +150,7 @@ function hudOf(s, paused) {
     secs: Math.floor(s.runTime),
     intro: s.status === 'playing' && s.time < INTRO_SECS,
     firstLevel: s.levelIndex === 0,
-    boss: s.boss ? { name: BOSS.name, hp: Math.max(0, s.boss.hp), max: BOSS.hp } : null,
+    boss: s.boss ? { name: (s.boss.kind === 'planck' ? PLANCK : BOSS).name, hp: Math.max(0, s.boss.hp), max: (s.boss.kind === 'planck' ? PLANCK : BOSS).hp } : null,
     loot: s.loot,
     hint: hintOf(s),
     chest: s.chest && !s.chest.dismissed && s.chest.state !== 'closed'
@@ -162,7 +168,7 @@ export default function SoloGame() {
   const [hud, setHud] = useState(null)
   const [mapOpen, setMapOpen] = useState(mapOn) // o mapa de antes da corrida está na tela?
   // ROLETA de Natal (src/raffle): quem zera as 3 fases numa corrida, logado, entra no sorteio
-  const raffle = useRaffle('solo')
+  const raffle = useRaffle(WORLD === 1 ? 'solo' : 'solo-w2') // o mundo 2 (teste) não tem roleta: o servidor responde "sem evento"
   const raffleRef = useRef(raffle)
   raffleRef.current = raffle
 
@@ -216,6 +222,7 @@ export default function SoloGame() {
     let paused = false // pausa (P/Esc, ou sozinha quando a aba some ou a janela perde o foco)
     let held = mapOn() // jogo parado enquanto o mapa de antes da corrida está na tela
     // fresh = corrida nova (do zero): a roleta pega um bilhete novo (só vale começando da fase 1)
+    if (import.meta.env.DEV) window.__solo = () => game // só no `npm run dev`: deixa os testes automáticos olharem o estado do jogo
     const start = (g, fresh) => { game = g; controls.clear(); FX.reset(); freeze = 0; paused = false; if (fresh) raffleRef.current.newRun(g.levelIndex) }
     let lastStatus = game.status // pra ver a hora em que uma fase acaba (a roleta carimba cada fase passada)
     const setPaused = (v) => { paused = v; controls.clear() }
@@ -368,7 +375,7 @@ export default function SoloGame() {
       <header className="solo-top">
         <div className="solo-title">
           <a className="solo-back" href="/play">← Back</a>
-          <h1>Dungeon Run <span className="solo-tag">prototype</span></h1>
+          <h1>{WORLD_TEXT.title} <span className="solo-tag">prototype</span></h1>
           <button type="button" className="solo-style" title="Switch art style"
             onClick={() => {
               setStyle(STYLE === 'pixel' ? 'painted' : 'pixel')
@@ -407,7 +414,7 @@ export default function SoloGame() {
 
       {hud?.boss && (
         <div className="solo-boss" title={`${hud.boss.name}: ${hud.boss.hp}/${hud.boss.max}`}>
-          <span>🦈 {hud.boss.name}</span>
+          <span>{hud.boss.name === 'PLANCK' ? '🦖' : '🦈'} {hud.boss.name}</span>
           <div className="solo-boss-bar">
             <div style={{ width: `${(hud.boss.hp / hud.boss.max) * 100}%` }} />
           </div>
@@ -464,13 +471,13 @@ export default function SoloGame() {
             button="Next level" onGo={() => actionsRef.current.advance()}><RaffleBox raffle={raffle} atStart={false} /></SoloMap>
         )}
         {mapOpen && hud?.status === 'playing' && (
-          <SoloMap mode="start" current={hud.level - 1} title={hud.level === 1 ? 'Dungeon Run' : `Level ${hud.level}`}
-            text={hud.level === 1 ? "Sail from the tavern to the shark's lair" : `${LEVELS[hud.level - 1].name}${LEVELS[hud.level - 1].tagline ? ` — ${LEVELS[hud.level - 1].tagline}` : ''}`}
+          <SoloMap mode="start" current={hud.level - 1} title={hud.level === 1 ? WORLD_TEXT.title : `Level ${hud.level}`}
+            text={hud.level === 1 ? WORLD_TEXT.intro : `${LEVELS[hud.level - 1].name}${LEVELS[hud.level - 1].tagline ? ` — ${LEVELS[hud.level - 1].tagline}` : ''}`}
             button="Set sail" departRef={mapDepartRef} heroPick={atStart && STYLE === 'pixel'} onGo={() => actionsRef.current.closeMap()}><RaffleBox raffle={raffle} atStart={atStart} /></SoloMap>
         )}
         {hud?.status === 'won' && (
-          <SoloMap mode="won" current={hud.level - 1} title="You escaped the dungeon!"
-            text={`CHOP is beaten! All ${LEVELS.length} levels in ${time}`}
+          <SoloMap mode="won" current={hud.level - 1} title={WORLD_TEXT.win}
+            text={`${WORLD_TEXT.beaten} All ${LEVELS.length} levels in ${time}`}
             extra={`Hugs collected: ${hud.loot}`}
             button="Play again" onGo={() => actionsRef.current.advance()}><RaffleBox raffle={raffle} atStart={false} /></SoloMap>
         )}

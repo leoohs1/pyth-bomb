@@ -46,6 +46,10 @@ export function createSoloSfx() {
       else if (ev.type === 'bossDive') say('solo_splash', now)
       else if (ev.type === 'frenzy') say('solo_chop_frenzy', now)
       else if (ev.type === 'jetBurst') say('solo_jet', now)
+      else if (ev.type === 'rockHit') say('solo_chop_crash', now) // mundo 2: pedra de lava caindo
+      else if (ev.type === 'laserFire') say('solo_jet', now) // raio do monóculo do Planck
+      else if (ev.type === 'timeStop') say('solo_roar', now) // orbe do tempo
+      else if (ev.type === 'hatch') say('solo_hit', now) // ovo chocando
       else if (ev.type === 'bossCrash') say('solo_chop_crash', now)
       else if (ev.type === 'collectors') say('solo_door', now)
       else if (ev.type === 'itemDrop') say('solo_door', now)

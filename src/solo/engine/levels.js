@@ -23,12 +23,43 @@
 // - crateTone: cor dos caixotes quebráveis ('wood' = madeira num tom padrão; sem isso, a cor do cenário)
 // - mood: clima por cima do cenário ('bear' = tom vermelho do Bear Market: chão/paredes avermelhados, fundo e luzes vermelhos;
 //   'flood' = o navio afundando; 'tavern' = a taverna do porto, só troca o fundo no SoloGame.css)
-export const LEVELS = [
+//   'jungle' / 'volcano' / 'ruins' = mundo 2 (dinossauros)
+// - vines (mundo 2): fração dos arbustos quebráveis que são CIPÓS e voltam a crescer uns segundos depois de explodidos
+//   (só os que não escondem item nem a porta). O broto aparece antes, pra dar tempo de sair de cima.
+// - tar (mundo 2): quantas manchas de PICHE no chão; quem pisa anda bem mais devagar (jogador e bichos)
+// - rocks (mundo 2): PEDRAS DE LAVA caindo do vulcão: a sombra aparece no chão (uma delas onde você está) e a pedra cai
+//   um pouco depois; mata quem estiver embaixo. { first: segundos até a 1ª, every: [min, max] entre as levas, count }
+const WORLD1 = [
   { name: 'The Rusty Anchor', tagline: 'The Blue Marines are raiding the port tavern', music: '/music/solo-tavern.mp3', tileset: 'military', mood: 'tavern', floor: 'tavern', wall: 'tavern', decor: 'tavern', door: 'tavern', puddles: 3, puddleSet: 'ale', puddleFrom: 'keg', crateTone: 'wood', enemies: { marine: 3, sarge: 2 }, powerups: ['bomb', 'fire', 'bomb', 'fire', 'speed'], bonus: { count: 2, pool: ['bomb', 'fire', 'speed', 'shield'] }, blockChance: 0.5 },
   { name: 'Bear Market', tagline: 'Below deck, the old hull is leaking', music: '/music/solo-hull.mp3', arrival: 'down the hatch, into the old hull', tileset: 'military', mood: 'bear', floor: 'deck', wall: 'hull', decor: 'hull', door: 'hull', puddles: 3, puddleCracks: true, crateTone: 'wood', enemies: { skeleton: 3, crab: 3 }, powerups: ['bomb', 'fire', 'kick'], bonus: { count: 3, pool: ['bomb', 'fire', 'speed', 'speed', 'shield'] }, blockChance: 0.55 },
   // fase 3 = o CHEFE (arena aberta, sem blocos). Por enquanto reaproveita o visual do porão da fase 2.
   { name: 'Shark Tank', tagline: 'CHOP the Loan Shark wants his money back', music: '/music/solo-boss.mp3', arrival: 'down the lowest hatch, into the flooded hold', tileset: 'military', mood: 'flood', floor: 'deck', wall: 'hull', decor: 'hull', door: 'hull', crateTone: 'wood', boss: 'shark', enemies: {}, powerups: ['bomb', 'bomb', 'fire', 'fire', 'speed'] }, // powerups = as melhorias escondidas nas caixas da arena
 ]
+
+// MUNDO 2: a ERA DOS DINOSSAUROS. Depois do CHOP, o portal do fundo do porão leva os heróis pro passado.
+// Por enquanto só abre pelo endereço /solo?world=2 (não entra na corrida do sorteio da semana).
+const WORLD2 = [
+  { name: 'Fern Gully', tagline: 'The portal spat you out in a prehistoric jungle', music: '/music/solo-tavern.mp3', tileset: 'jungle', mood: 'jungle', vines: 0.45, enemies: { raptor: 2, trike: 3 }, powerups: ['bomb', 'fire', 'bomb', 'fire', 'speed'], bonus: { count: 2, pool: ['bomb', 'fire', 'speed', 'shield'] }, blockChance: 0.55 },
+  { name: 'Ash Nest', tagline: 'The volcano is waking up. So are the eggs', music: '/music/solo-hull.mp3', arrival: 'up the slope, into the smoking nest', tileset: 'volcano', mood: 'volcano', tar: 7, rocks: { first: 6, every: [4.5, 7], count: 2 }, enemies: { egg: 4, raptor: 2, trike: 1 }, powerups: ['bomb', 'fire', 'kick'], bonus: { count: 3, pool: ['bomb', 'fire', 'speed', 'speed', 'shield'] }, blockChance: 0.5 },
+  { name: 'Temple of Time', tagline: 'PLANCK guards the portal back home', music: '/music/solo-boss.mp3', arrival: 'through the old temple, to the time portal', tileset: 'ruins', mood: 'ruins', boss: 'planck', enemies: {}, powerups: ['bomb', 'bomb', 'fire', 'fire', 'speed'] },
+]
+
+// QUAL MUNDO esta corrida joga: /solo?world=2 abre o mundo dos dinossauros (teste); sem isso, o mundo 1 de sempre.
+// TRAVADO: o mundo 2 só abre no servidor de teste (localhost) até o lançamento na semana de 14/12.
+// No site (pythbomb.com) o ?world=2 é ignorado e cai no mundo 1. Pra liberar, troque WORLD2_OPEN pra true.
+const WORLD2_OPEN = false
+const DEV = import.meta.env?.DEV ?? true // fora do Vite (simulação em node) conta como teste
+export const WORLD = (() => {
+  if (!WORLD2_OPEN && !DEV) return 1
+  try { return Number(new URLSearchParams(window.location.search).get('world')) === 2 ? 2 : 1 } catch { return 1 }
+})()
+export const LEVELS = WORLD === 2 ? WORLD2 : WORLD1
+
+// textos de cada mundo (mapa de início e tela de vitória)
+export const WORLD_TEXT = {
+  1: { title: 'Dungeon Run', intro: "Sail from the tavern to the shark's lair", win: 'You escaped the dungeon!', beaten: 'CHOP is beaten!' },
+  2: { title: 'Jurassic Run', intro: 'Find the way back through the age of dinosaurs', win: 'You escaped the Jurassic!', beaten: 'PLANCK is beaten!' },
+}[WORLD]
 
 // Fases guardadas pra uma continuação (ou outro tema): ainda NÃO entram na corrida. Pra usar, é só acrescentar em LEVELS.
 export const SPARE_LEVELS = [

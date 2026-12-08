@@ -14,8 +14,13 @@ import {
 import { makeLevel, makeArena, tileAt, setTile } from './level.js'
 import { LEVELS } from './levels.js'
 import { hullWallOf, TAVERN_KEG, TAVERN_BARREL } from './wallmix.js'
-import { makeEnemy, updateEnemy, ENEMY_TYPES, BOMBHEAD } from './enemies.js'
+import { makeEnemy, updateEnemy, ENEMY_TYPES, BOMBHEAD, onTar, TAR_SLOW } from './enemies.js'
 import { makeBoss, updateBoss, bossTouchesPlayer, bossDangerous, jetAt, nearHole } from './boss.js'
+import { makePlanck, updatePlanck, planckDangerous, laserAt } from './planck.js'
+import { updateRocks, rockAt, vineBurned, updateVines } from './hazards.js'
+
+// o orbe do Planck parou o tempo: o jogador anda a essa fração da velocidade
+const TIME_STOP_SLOW = 0.45
 
 const DIRS = {
   up: { dx: 0, dy: -1 },
@@ -206,10 +211,39 @@ function loadLevel(run, random) {
     }
   }
 
+  // mundo 2: CIPÓS (levels.js `vines`): parte dos arbustos que não escondem nada volta a crescer depois de explodida
+  const vines = new Set()
+  if (cfg.vines) {
+    for (const [x, y] of cellsOf(level, BLOCK)) {
+      if ((x === doorCell[0] && y === doorCell[1]) || powerups.some((q) => q.x === x && q.y === y)) continue
+      if (random() < cfg.vines) vines.add(x + ',' + y)
+    }
+  }
+  // mundo 2: manchas de PICHE (levels.js `tar`): cada uma é uma casa e mais 1 ou 2 vizinhas, longe do início
+  const tar = new Set()
+  if (cfg.tar) {
+    const cand = shuffle([...cellsOf(level, FLOOR), ...cellsOf(level, BLOCK)].filter(([x, y]) => far(x, y) >= 4), random)
+    for (let i = 0, n = 0; i < cand.length && n < cfg.tar; i++) {
+      const [x, y] = cand[i]
+      if ([...tar].some((k) => { const [tx, ty] = k.split(',').map(Number); return Math.abs(tx - x) + Math.abs(ty - y) < 3 })) continue
+      tar.add(x + ',' + y)
+      const nb = shuffle([[1, 0], [-1, 0], [0, 1], [0, -1]], random).filter(([dx, dy]) => tileAt(level, x + dx, y + dy) !== WALL && far(x + dx, y + dy) >= 3)
+      for (const [dx, dy] of nb.slice(0, 1 + Math.floor(random() * 2))) tar.add(x + dx + ',' + (y + dy))
+      n++
+    }
+  }
+
   return {
     ...run,
     items,
     level,
+    vines,
+    regrow: [],   // cipós esperando pra crescer de novo: { x, y, t }
+    tar: tar.size ? tar : null,
+    rocks: [],    // pedras de lava caindo: { x, y, t, state: 'warn' | 'hit' }
+    rockCfg: cfg.rocks ?? null,
+    rockT: cfg.rocks ? cfg.rocks.first : null,
+    timeStop: 0,
     player: {
       x: start.x, y: start.y,
       alive: true, deathT: 0,
@@ -245,8 +279,8 @@ function loadLevel(run, random) {
 
 // fase de chefe: arena aberta, sem blocos; a porta aparece quando o chefe morre
 function loadBossLevel(run, random = Math.random) {
-  const level = makeArena()
   const cfg = LEVELS[run.levelIndex]
+  const level = makeArena({ hole: cfg.boss !== 'planck' }) // o templo do Planck não tem buraco: ele sai de um portal do tempo
   // Chega com o que já tinha E GANHA de presente: 1 bomba a mais, 1 de alcance a mais e um ESCUDO (assim a luta não fica
   // impossível, principalmente depois de morrer e perder tudo). As melhorias (bombas, fogo, bota) ficam escondidas
   // em caixas espalhadas pela arena: quebrando elas dá pra se preparar antes do CHOP sair.
@@ -280,7 +314,8 @@ function loadBossLevel(run, random = Math.random) {
       facing: 'down', moving: false, walkT: 0,
     },
     enemies: [],
-    boss: makeBoss((level.cols - 1) / 2, (level.rows - 1) / 2),
+    boss: (cfg.boss === 'planck' ? makePlanck : makeBoss)((level.cols - 1) / 2, (level.rows - 1) / 2),
+    vines: null, regrow: [], tar: null, rocks: [], rockCfg: null, rockT: null, timeStop: 0,
     tileset: cfg.tileset ?? 'temple',
     mood: cfg.mood ?? null,
     floor: cfg.floor ?? null, // visual próprio da arena do chefe (levels.js)
@@ -622,8 +657,10 @@ export function update(s, controls, dt) {
       // com o item de chute, bomba na frente (e livre pra deslizar) = chuta, em vez de escorregar pra o lado dela
       const kicked = tryKick(s, p, d)
       if (!kicked) {
-        if (d.dx) moveAxis(s, p, 'x', 'y', d.dx, p.speed * dt)
-        else moveAxis(s, p, 'y', 'x', d.dy, p.speed * dt)
+        // piche (mundo 2) e o tempo parado pelo orbe do Planck deixam o jogador lento
+        const v = p.speed * dt * (onTar(s, p.x, p.y) ? TAR_SLOW : 1) * (s.timeStop > 0 ? TIME_STOP_SLOW : 1)
+        if (d.dx) moveAxis(s, p, 'x', 'y', d.dx, v)
+        else moveAxis(s, p, 'y', 'x', d.dy, v)
       }
       p.facing = dir
       if (dir === 'left') p.flip = true // a arte fica espelhada indo pra esquerda
@@ -671,7 +708,8 @@ export function update(s, controls, dt) {
   }
 
   // --- bombas (o while pega as que explodiram em cadeia no mesmo instante)
-  for (const b of s.bombs) b.timer -= dt
+  if (s.timeStop > 0) s.timeStop = Math.max(0, s.timeStop - dt) // tempo parado: os pavios não andam
+  else for (const b of s.bombs) b.timer -= dt
   let due
   while ((due = s.bombs.find((b) => b.timer <= 0))) explode(s, due)
 
@@ -682,14 +720,19 @@ export function update(s, controls, dt) {
     b.t -= dt
     if (b.t <= 0) {
       setTile(s.level, b.x, b.y, FLOOR)
+      vineBurned(s, b.x, b.y) // cipó (mundo 2): volta a crescer daqui a pouco
       if (s.door.x === b.x && s.door.y === b.y) s.door.revealed = true
       for (const pu of s.powerups) if (pu.x === b.x && pu.y === b.y) { pu.revealed = true; pu.revealedAt = s.time }
     }
   }
   s.burning = s.burning.filter((b) => b.t > 0)
 
+  // --- perigos do mundo 2 (pedras de lava, cipós crescendo de novo)
+  updateRocks(s, dt)
+  updateVines(s, dt)
+
   // --- chefe
-  if (s.boss) updateBoss(s, dt)
+  if (s.boss) (s.boss.kind === 'planck' ? updatePlanck : updateBoss)(s, dt)
 
   // --- porta aberta: aparece o baú
   if (!s.chest && doorOpen(s)) s.chest = spawnChest(s)
@@ -729,11 +772,13 @@ export function update(s, controls, dt) {
   if (p.alive) {
     const px = Math.round(p.x), py = Math.round(p.y)
     // fogo ou encostar num inimigo = morte
-    const touching = s.enemies.find((e) => e.alive && Math.abs(e.x - p.x) < 0.6 && Math.abs(e.y - p.y) < 0.6)
+    const touching = s.enemies.find((e) => e.alive && !ENEMY_TYPES[e.type].harmless && Math.abs(e.x - p.x) < 0.6 && Math.abs(e.y - p.y) < 0.6)
     if (flameAt(s, px, py)) killPlayer(s, 'fire')
     else if (jetAt(s, px, py)) killPlayer(s, 'water')
+    else if (rockAt(s, px, py)) killPlayer(s, 'rock')
+    else if (laserAt(s, px, py)) killPlayer(s, 'laser')
     else if (touching) { if (touching.bombT != null) touching.bombT = 0; else killPlayer(s, touching.type) } // cabeça-bomba encostou: explode
-    else if (s.boss?.alive && bossDangerous(s.boss) && bossTouchesPlayer(s.boss, p)) killPlayer(s, 'boss')
+    else if (s.boss?.alive && (s.boss.kind === 'planck' ? planckDangerous : bossDangerous)(s.boss) && bossTouchesPlayer(s.boss, p)) killPlayer(s, s.boss.kind === 'planck' ? 'planck' : 'boss')
 
     // pega power-up
     for (const pu of s.powerups) {

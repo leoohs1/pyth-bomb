@@ -239,6 +239,12 @@ const TILESETS = {
     wall: '/solo/military-wall.webp',
     block: ['/solo/military-crate.webp', '/solo/military-crate-2.webp', '/solo/military-crate-3.webp', '/solo/military-crate-4.webp'],
   },
+  // MUNDO 2 (Jurassic Run): só existem em pixel
+  ...Object.fromEntries(['jungle', 'volcano', 'ruins'].map((t) => [t, {
+    floor: `/solo/pixel/floor-${t}.png`,
+    wall: `/solo/pixel/wall-${t}.png`,
+    block: [0, 1].map((i) => `/solo/pixel/crate-${t}-${i}.png`),
+  }])),
 }
 
 // Decoração das paredes da borda (quartel): ventilação, canos, placa e rachadura roxa
@@ -385,6 +391,21 @@ const PIXEL_FILES = {
   jet_3: '/solo/pixel/jet-3.png',
   enemy_skeleton: '/solo/pixel/skeleton.png',
   enemy_crab: '/solo/pixel/crab.png',
+  // MUNDO 2: selva (folhagem / cipó), vulcão (pedregulho / ossada), ruínas (ânfora / entulho)
+  ...Object.fromEntries(['jungle', 'volcano', 'ruins'].flatMap((t) => [
+    [`floor_${t}`, `/solo/pixel/floor-${t}.png`],
+    [`wall_${t}`, `/solo/pixel/wall-${t}.png`],
+    [`block_${t}_0`, `/solo/pixel/crate-${t}-0.png`],
+    [`block_${t}_1`, `/solo/pixel/crate-${t}-1.png`],
+  ])),
+  enemy_raptor: '/solo/pixel/raptor.png',
+  enemy_trike: '/solo/pixel/trike.png',
+  enemy_egg: '/solo/pixel/egg.png',
+  egg_crack: '/solo/pixel/egg-crack.png', // o ovo rachando (perto de chocar)
+  // PLANCK (chefe do mundo 2), virado pra DIREITA: 1 normal, 2 laser do monóculo, 3 orbe do tempo pro alto
+  boss_planck_1: '/solo/pixel/boss-planck-1.png',
+  boss_planck_2: '/solo/pixel/boss-planck-2.png',
+  boss_planck_3: '/solo/pixel/boss-planck-3.png',
 }
 // enquanto o Pirb pixel só tem a imagem parada, não usa os passos pintados
 const PIXEL_DROPS = STYLE === 'pixel' && !PIXEL_FILES.walk_down_1
@@ -461,6 +482,12 @@ export const holeFrames = () => {
 // as 3 poses do chefe [normal, boca aberta, furioso] (ou null se ainda não carregou / estilo pintado)
 export const bossFrames = () => {
   const list = [1, 2, 3].map((i) => sprite(`boss_shark_${i}`))
+  return list.every(Boolean) ? list : null
+}
+
+// as 3 poses do Planck [normal, laser, orbe] (ou null se ainda não carregou / estilo pintado)
+export const planckFrames = () => {
+  const list = [1, 2, 3].map((i) => sprite(`boss_planck_${i}`))
   return list.every(Boolean) ? list : null
 }
 
