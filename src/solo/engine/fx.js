@@ -185,6 +185,25 @@ export function consumeEvents(s) {
       for (let i = 0; i < 8; i++) add({ kind: 'chunk', x: cx, y: cy, life: rand(0.4, 0.7), vx: rand(-2, 2), vy: rand(-1.5, 1), vz: rand(2, 3.5), rot: rand(0, 6), vr: rand(-12, 12), size: rand(0.08, 0.14), color: '#efe6c8' })
       add({ kind: 'ring', x: cx, y: cy, life: 0.4, color: '255, 245, 210', big: true })
       add({ kind: 'text', text: 'HATCHED!', x: cx, y: cy - 0.9, vy: -0.4, life: 1, color: '#fff3c4' })
+    } else if (ev.type === 'trikeStomp') {
+      // tricerátops bate o pé: poeira dos dois lados e o aviso
+      for (let i = 0; i < 6; i++) add({ kind: 'dust', x: cx + rand(-0.35, 0.35), y: cy + 0.35, life: rand(0.35, 0.6), size: rand(0.12, 0.2) })
+      add({ kind: 'text', text: 'CHARGE!', x: cx, y: cy - 1, vy: -0.4, life: 0.9, color: '#ffb36b' })
+    } else if (ev.type === 'trikeCharge') {
+      add({ kind: 'ring', x: cx, y: cy + 0.2, life: 0.35, color: '255, 190, 120', big: true })
+    } else if (ev.type === 'trikeCrash') {
+      add({ kind: 'ring', x: cx, y: cy, life: 0.4, color: '255, 230, 160', big: true })
+      add({ kind: 'burst', x: cx, y: cy, life: 0.1 })
+      for (let i = 0; i < 5; i++) add({ kind: 'dust', x: cx + rand(-0.3, 0.3), y: cy + rand(-0.1, 0.3), life: rand(0.4, 0.7), size: rand(0.16, 0.26) })
+      add({ kind: 'text', text: 'BONK!', x: cx, y: cy - 0.9, vy: -0.4, life: 0.9, color: '#fff3c4' })
+    } else if (ev.type === 'raptorScream') {
+      // o grito: ondas saindo da cabeça e o aviso (diz quantos ouviram)
+      for (let i = 0; i < 3; i++) add({ kind: 'ring', x: cx, y: cy - 0.4, life: 0.4 + i * 0.2, color: '255, 90, 70', big: true })
+      add({ kind: 'text', text: ev.called ? `SCREECH! +${ev.called}` : 'SCREECH!', x: cx, y: cy - 1, vy: -0.45, life: 1.1, color: '#ff8a7a' })
+    } else if (ev.type === 'eggStrike') {
+      // ovo chutado acertou um bicho: cascas voando e o aviso
+      for (let i = 0; i < 10; i++) add({ kind: 'chunk', x: cx, y: cy, life: rand(0.4, 0.7), vx: rand(-2.4, 2.4), vy: rand(-1.6, 1), vz: rand(2, 3.5), rot: rand(0, 6), vr: rand(-12, 12), size: rand(0.08, 0.14), color: Math.random() < 0.7 ? '#efe6c8' : '#7fb04a' })
+      add({ kind: 'text', text: 'STRIKE!', x: cx, y: cy - 0.9, vy: -0.45, life: 1, color: '#fff3c4', big: true })
     } else if (ev.type === 'vineGrow') {
       for (let i = 0; i < 6; i++) add({ kind: 'chunk', x: cx, y: cy, life: rand(0.3, 0.5), vx: rand(-1.4, 1.4), vy: rand(-1, 0.6), vz: rand(1.5, 2.5), rot: rand(0, 6), vr: rand(-10, 10), size: rand(0.06, 0.11), color: Math.random() < 0.5 ? '#3f8f3a' : '#79c25a' })
     } else if (ev.type === 'laserWarn') {

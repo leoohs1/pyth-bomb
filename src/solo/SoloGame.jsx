@@ -110,7 +110,7 @@ const DEATH_LINES = {
   crab: ['Pinched by a pirate crab.', 'Crabs walk sideways. You walked into it.'],
   rug: ['Rug pulled. Classic.', 'Never trust a rug.'],
   water: ['Swept away by the tide.', 'Wet floor. Very wet.', 'CHOP sends the tide to collect.', 'The sea wants its money back.'],
-  raptor: ['Clever girl.', 'Outrun by a raptor.', 'The raptor was faster. They always are.'],
+  raptor: ['The pack found you.', 'Outrun by a raptor.', 'The raptor was faster. They always are.'],
   trike: ['Trampled by a trike.', 'Three horns, zero mercy.'],
   rock: ['The volcano had other plans.', 'Watch the shadows.', 'Hit by a falling rock. Look up next time.'],
   laser: ['PLANCK saw right through you.', 'Monocle laser. Very classy. Very deadly.'],
@@ -473,7 +473,7 @@ export default function SoloGame() {
         {mapOpen && hud?.status === 'playing' && (
           <SoloMap mode="start" current={hud.level - 1} title={hud.level === 1 ? WORLD_TEXT.title : `Level ${hud.level}`}
             text={hud.level === 1 ? WORLD_TEXT.intro : `${LEVELS[hud.level - 1].name}${LEVELS[hud.level - 1].tagline ? ` — ${LEVELS[hud.level - 1].tagline}` : ''}`}
-            button="Set sail" departRef={mapDepartRef} heroPick={atStart && STYLE === 'pixel'} onGo={() => actionsRef.current.closeMap()}><RaffleBox raffle={raffle} atStart={atStart} /></SoloMap>
+            button={WORLD === 1 ? "Set sail" : "Let's go"} departRef={mapDepartRef} heroPick={atStart && STYLE === 'pixel'} onGo={() => actionsRef.current.closeMap()}><RaffleBox raffle={raffle} atStart={atStart} /></SoloMap>
         )}
         {hud?.status === 'won' && (
           <SoloMap mode="won" current={hud.level - 1} title={WORLD_TEXT.win}

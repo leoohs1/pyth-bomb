@@ -50,6 +50,11 @@ export function createSoloSfx() {
       else if (ev.type === 'laserFire') say('solo_jet', now) // raio do monóculo do Planck
       else if (ev.type === 'timeStop') say('solo_roar', now) // orbe do tempo
       else if (ev.type === 'hatch') say('solo_hit', now) // ovo chocando
+      else if (ev.type === 'trikeStomp') say('solo_trike_stomp', now) // tricerátops bate o pé (vai investir)
+      else if (ev.type === 'trikeCharge') say('solo_trike_charge', now)
+      else if (ev.type === 'trikeCrash') say('solo_chop_crash', now) // bateu: pancada e tontura
+      else if (ev.type === 'raptorScream') say('solo_raptor_screech', now)
+      else if (ev.type === 'eggStrike') say('solo_enemy_die', now)
       else if (ev.type === 'bossCrash') say('solo_chop_crash', now)
       else if (ev.type === 'collectors') say('solo_door', now)
       else if (ev.type === 'itemDrop') say('solo_door', now)

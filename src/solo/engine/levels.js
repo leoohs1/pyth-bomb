@@ -38,10 +38,12 @@ const WORLD1 = [
 
 // MUNDO 2: a ERA DOS DINOSSAUROS. Depois do CHOP, o portal do fundo do porão leva os heróis pro passado.
 // Por enquanto só abre pelo endereço /solo?world=2 (não entra na corrida do sorteio da semana).
+// músicas do mundo 2: Pixabay (uso livre, sem crédito): 'Caveman Jungle Rumble' (BouncyRunner), '8-Bit Lava Song' (ArthurHale),
+// 'Velociraptors Escape' (Luis_Humanoide); sem silêncio nas pontas e no volume das outras (~-25 LUFS)
 const WORLD2 = [
-  { name: 'Fern Gully', tagline: 'The portal spat you out in a prehistoric jungle', music: '/music/solo-tavern.mp3', tileset: 'jungle', mood: 'jungle', vines: 0.45, enemies: { raptor: 2, trike: 3 }, powerups: ['bomb', 'fire', 'bomb', 'fire', 'speed'], bonus: { count: 2, pool: ['bomb', 'fire', 'speed', 'shield'] }, blockChance: 0.55 },
-  { name: 'Ash Nest', tagline: 'The volcano is waking up. So are the eggs', music: '/music/solo-hull.mp3', arrival: 'up the slope, into the smoking nest', tileset: 'volcano', mood: 'volcano', tar: 7, rocks: { first: 6, every: [4.5, 7], count: 2 }, enemies: { egg: 4, raptor: 2, trike: 1 }, powerups: ['bomb', 'fire', 'kick'], bonus: { count: 3, pool: ['bomb', 'fire', 'speed', 'speed', 'shield'] }, blockChance: 0.5 },
-  { name: 'Temple of Time', tagline: 'PLANCK guards the portal back home', music: '/music/solo-boss.mp3', arrival: 'through the old temple, to the time portal', tileset: 'ruins', mood: 'ruins', boss: 'planck', enemies: {}, powerups: ['bomb', 'bomb', 'fire', 'fire', 'speed'] },
+  { name: 'Fern Gully', tagline: 'The portal spat you out in a prehistoric jungle', music: '/music/solo-jungle.mp3', tileset: 'jungle', mood: 'jungle', vines: 0.45, enemies: { raptor: 2, trike: 3 }, powerups: ['bomb', 'fire', 'bomb', 'fire', 'speed'], bonus: { count: 2, pool: ['bomb', 'fire', 'speed', 'shield'] }, blockChance: 0.55 },
+  { name: 'Ash Nest', tagline: 'The volcano is waking up. So are the eggs', music: '/music/solo-lava.mp3', arrival: 'up the slope, into the smoking nest', tileset: 'volcano', mood: 'volcano', tar: 7, rocks: { first: 6, every: [4.5, 7], count: 2 }, enemies: { egg: 4, raptor: 2, trike: 1 }, powerups: ['bomb', 'fire', 'kick'], bonus: { count: 3, pool: ['bomb', 'fire', 'speed', 'speed', 'shield'] }, blockChance: 0.5 },
+  { name: 'Temple of Time', tagline: 'PLANCK guards the portal back home', music: '/music/solo-raptor-boss.mp3', arrival: 'through the old temple, to the time portal', tileset: 'ruins', mood: 'ruins', boss: 'planck', enemies: {}, powerups: ['bomb', 'bomb', 'fire', 'fire', 'speed'] },
 ]
 
 // QUAL MUNDO esta corrida joga: /solo?world=2 abre o mundo dos dinossauros (teste); sem isso, o mundo 1 de sempre.

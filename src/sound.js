@@ -46,6 +46,9 @@ export const SOLO_SOUNDS = [
   'solo_chop_intro',  // o CHOP salta do buraco (splash + risada grave)
   'solo_chop_frenzy', // o CHOP vai investir (rosnado crescendo)
   'solo_chop_crash',  // o CHOP bate na parede ou numa caixa (pancada e tontura)
+  'solo_trike_stomp', // mundo 2: o tricerátops bate o pé antes da investida
+  'solo_trike_charge',// mundo 2: o tricerátops dispara
+  'solo_raptor_screech', // mundo 2: o raptor grita e chama o bando
   'solo_chop_hurt',   // o CHOP leva uma explosão (grunhido)
   'solo_chop_die',    // o CHOP cai (gemido longo e splash)
   'solo_splash',      // o CHOP mergulha no buraco (splash grande)
@@ -293,6 +296,10 @@ Object.assign(SYNTH, {
     tone({ type: 'square', f0: 105, f1: 280, dur: 0.8, gain: 0.1, at: 0.1 })
     swish({ type: 'lowpass', f0: 300, f1: 2200, q: 0.8, dur: 0.85, gain: 0.3 })
   },
+  // mundo 2 (provisórios)
+  solo_trike_stomp: () => [0, 0.2].forEach((at) => { tone({ type: 'triangle', f0: 110, f1: 40, dur: 0.14, gain: 0.45, at }); swish({ type: 'lowpass', f0: 700, f1: 120, dur: 0.12, gain: 0.25, at }) }),
+  solo_trike_charge: () => { tone({ type: 'sawtooth', f0: 80, f1: 160, dur: 0.35, gain: 0.2 }); swish({ type: 'lowpass', f0: 400, f1: 1800, dur: 0.35, gain: 0.25 }) },
+  solo_raptor_screech: () => { tone({ type: 'sawtooth', f0: 900, f1: 1700, dur: 0.12, gain: 0.12 }); tone({ type: 'sawtooth', f0: 1600, f1: 700, dur: 0.32, gain: 0.13, at: 0.1 }); swish({ type: 'highpass', f0: 2500, f1: 4500, dur: 0.35, gain: 0.12 }) },
   solo_chop_crash: () => {
     tone({ type: 'triangle', f0: 130, f1: 32, dur: 0.38, gain: 0.55 })
     swish({ type: 'lowpass', f0: 2200, f1: 90, q: 0.7, dur: 0.32, gain: 0.45 })

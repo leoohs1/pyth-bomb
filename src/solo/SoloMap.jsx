@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './SoloMap.css'
-import { LEVELS } from './engine/levels.js'
+import { LEVELS, WORLD } from './engine/levels.js'
 import { play } from '../sound'
 import { HeroButton, HeroPicker } from '../HeroPicker.jsx'
 import { PLAYER, setHero } from './engine/sprites.js'
@@ -9,17 +9,29 @@ import { PLAYER, setHero } from './engine/sprites.js'
 // O mapa é uma imagem de 418x235 pixels (public/solo/pixel/map.png) ampliada sem borrar; os X's, o brilho e o
 // rostinho do personagem são desenhados por cima, em pixels do mesmo tamanho. Os textos e o botão são HTML por cima.
 const W = 418, H = 235
-const MAP_SRC = '/solo/pixel/map.png'
-const BOAT_SRC = ['/solo/pixel/map-boat-1.png', '/solo/pixel/map-boat-2.png'] // o barquinho do herói (2 quadros: balança nas ondas), de proa pra direita
+// MUNDO 1 (mar dos piratas): barquinho navegando. MUNDO 2 (terra dos dinossauros, public/solo/pixel/map-dino.png):
+// o rostinho do Pirb andando do portal da selva, pelo ninho do vulcão, até o templo do portal.
+const W1 = WORLD !== 2
+const MAP_SRC = W1 ? '/solo/pixel/map.png' : '/solo/pixel/map-dino.png'
+const BOAT_SRC = W1
+  ? ['/solo/pixel/map-boat-1.png', '/solo/pixel/map-boat-2.png'] // o barquinho do herói (2 quadros: balança nas ondas), de proa pra direita
+  : ['/solo/pixel/map-hero.png', '/solo/pixel/map-hero.png'] // o rostinho do Pirb (pula de leve andando)
 
 // o caminho dourado do desenho (pontos em pixels do mapa) e em qual ponto fica cada fase
-const ROUTE = [[114, 177], [123, 176], [136, 175], [153, 175], [165, 173], [179, 168], [186, 161], [191, 149], [196, 142], [208, 137],
+const ROUTE_W2 = [[95, 184], [102, 183], [108, 181], [113, 178], [119, 174], [126, 172], [134, 172], [142, 172], [151, 171], [159, 169],
+  [167, 167], [174, 164], [181, 159], [184, 152], [186, 146], [189, 141], [195, 137], [201, 134], [209, 133], [216, 131], [222, 128],
+  [233, 130], [246, 135], [258, 137], [269, 136], [276, 134], [281, 130], [287, 125], [294, 124], [302, 122], [308, 118], [310, 112],
+  [309, 107], [304, 102], [299, 99], [294, 95], [293, 90], [297, 85], [304, 82], [311, 81], [318, 81], [326, 81], [332, 80], [338, 77],
+  [343, 74], [346, 70]]
+const ROUTE = W1 ? [[114, 177], [123, 176], [136, 175], [153, 175], [165, 173], [179, 168], [186, 161], [191, 149], [196, 142], [208, 137],
   [215, 136], [235, 134], [270, 131], [288, 129], [297, 127], [308, 122], [311, 111], [307, 106], [298, 99], [297, 92],
-  [300, 87], [311, 84], [325, 82], [335, 77], [337, 74]]
-const NODE_AT = [0, 11, 24] // fase 1 = o barco no cais da taverna, fase 2 = o naufrágio no recife, fase 3 = a beira do redemoinho
+  [300, 87], [311, 84], [325, 82], [335, 77], [337, 74]] : ROUTE_W2
+// mundo 1: fase 1 = o barco no cais da taverna, fase 2 = o naufrágio no recife, fase 3 = a beira do redemoinho
+// mundo 2: fase 1 = o portal da selva, fase 2 = ao lado do ninho do vulcão, fase 3 = a escada do templo
+const NODE_AT = W1 ? [0, 11, 24] : [0, 22, ROUTE_W2.length - 1]
 const NODES = NODE_AT.map((i) => ROUTE[i])
 // onde fica a plaquinha com o nome de cada fase (a da taverna vai pro cantinho de baixo, longe do botão)
-const LABEL_AT = [[66, 214], [243, 150], [337, 90]]
+const LABEL_AT = W1 ? [[66, 214], [243, 150], [337, 90]] : [[70, 214], [246, 152], [346, 96]]
 
 // PROGRESSO no pontilhado do desenho: bolinhas douradas com contorno escuro, uma a cada 7 pixels, só por onde você já andou
 const SPACING = 7
@@ -99,7 +111,7 @@ function drawSparkles(ctx, cx, cy, t) {
 }
 
 // onde o barquinho fica em relação ao ponto do caminho (em pixels do mapa): o casco um pouco acima do X
-const BOAT_DX = 12, BOAT_DY = -4
+const BOAT_DX = W1 ? 12 : 2, BOAT_DY = W1 ? -4 : -3
 
 const COLORS = {
   done: ['#ffd24a', '#3a2000'], // fase vencida: dourado
@@ -124,7 +136,7 @@ export default function SoloMap({ mode, current, from, to, title, text, extra, b
     if (departAt.current != null) return
     departAt.current = performance.now()
     setLeaving(true)
-    play('solo_sail')
+    if (W1) play('solo_sail')
     timer.current = setTimeout(onGo, LEAVE_MS)
   }
   useEffect(() => { if (departRef) departRef.current = depart })
@@ -172,7 +184,8 @@ export default function SoloMap({ mode, current, from, to, title, text, extra, b
         const flip = sail === 0 && walking && along(f, tt, Math.min(1, ease + 0.03))[0] < hx - 0.05
         const boat = boats[Math.floor(t * (walking ? 5 : 2.2)) % 2]
         const w = boat.naturalWidth, h = boat.naturalHeight
-        const x = Math.round(hx + BOAT_DX), y = Math.round(hy - h + BOAT_DY)
+        const hop = W1 ? 0 : Math.floor(t * (walking ? 8 : 2.2)) % 2 // mundo 2: o rostinho dá pulinhos (andando, mais rápido)
+        const x = Math.round(hx + BOAT_DX), y = Math.round(hy - h + BOAT_DY) - hop
         ctx.save()
         if (flip) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(boat, Math.round(-w * 0.55), y) } else ctx.drawImage(boat, Math.round(x - w * 0.55), y)
         ctx.restore()
@@ -204,7 +217,7 @@ export default function SoloMap({ mode, current, from, to, title, text, extra, b
         <div className="solo-map-bottom">
           {children}
           {extra && <p className="solo-map-extra">{extra}</p>}
-          <button type="button" className="solo-btn solo-map-go" onClick={depart} disabled={leaving} autoFocus>{leaving ? 'Sailing…' : button}</button>
+          <button type="button" className="solo-btn solo-map-go" onClick={depart} disabled={leaving} autoFocus>{leaving ? (W1 ? 'Sailing…' : 'Off we go…') : button}</button>
           <p className="solo-map-foot">or press Enter / Space</p>
         </div>
         {heroPick && !leaving && <HeroButton className="solo-hero-btn" current={PLAYER} onOpen={() => setPicking(true)} />}

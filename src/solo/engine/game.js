@@ -14,7 +14,7 @@ import {
 import { makeLevel, makeArena, tileAt, setTile } from './level.js'
 import { LEVELS } from './levels.js'
 import { hullWallOf, TAVERN_KEG, TAVERN_BARREL } from './wallmix.js'
-import { makeEnemy, updateEnemy, ENEMY_TYPES, BOMBHEAD, onTar, TAR_SLOW } from './enemies.js'
+import { makeEnemy, updateEnemy, kickEgg, ENEMY_TYPES, BOMBHEAD, onTar, TAR_SLOW } from './enemies.js'
 import { makeBoss, updateBoss, bossTouchesPlayer, bossDangerous, jetAt, nearHole } from './boss.js'
 import { makePlanck, updatePlanck, planckDangerous, laserAt } from './planck.js'
 import { updateRocks, rockAt, vineBurned, updateVines } from './hazards.js'
@@ -531,7 +531,7 @@ function applyPowerup(p, kind) {
 // explicação curta dos itens especiais (aparece no aviso embaixo do placar)
 const ITEM_NOTES = {
   shield: 'SHIELD! It blocks 1 hit',
-  kick: 'KICK! Walk into a bomb to send it sliding',
+  kick: 'KICK! Walk into a bomb (or a dino egg) to send it sliding',
   detonator: `DETONATOR! Press E to blow your bombs (or wait ${DETONATOR_FUSE} s)`,
 }
 
@@ -544,7 +544,8 @@ function tryKick(s, p, d) {
   const px = Math.round(p.x), py = Math.round(p.y)
   if ((d.dx ? Math.abs(p.x - px) : Math.abs(p.y - py)) > 0.2) return false
   const b = bombAt(s, px + d.dx, py + d.dy)
-  if (!b || b.passable || b.slide) return false
+  if (!b) return kickEgg(s, px + d.dx, py + d.dy, d) // mundo 2: ovo na frente também dá pra chutar
+  if (b.passable || b.slide) return false
   if (!slideFree(s, b, d.dx, d.dy)) return false
   b.slide = { dx: d.dx, dy: d.dy, p: 0 }
   s.events.push({ type: 'kick', x: b.x, y: b.y })

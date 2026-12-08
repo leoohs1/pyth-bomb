@@ -953,6 +953,7 @@ function drawPowerupBox(ctx, pu, time, lift) {
 // e ao morrer pisca branco, achata e some.
 const ENEMY_H = { marine: 1.15, sarge: 1.25 } // o sargento é maior
 const DINOS = new Set(['raptor', 'trike'])
+const DIR_V = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
 // a arte dos dinos olha pra DIREITA; pra cima/baixo continua olhando pro último lado
 const dinoFace = (e) => (e.face = e.dir === 'left' ? -1 : e.dir === 'right' ? 1 : (e.face ?? 1))
 
@@ -967,7 +968,8 @@ function drawEggSprite(ctx, e, time, img) {
   ctx.fillStyle = 'rgba(0,0,0,0.3)'
   ctx.beginPath(); ctx.ellipse(e.x + 0.5, feetY, 0.22 * (1 - dying), 0.06, 0, 0, Math.PI * 2); ctx.fill()
   ctx.translate(e.x + 0.5, feetY)
-  ctx.rotate(hatching ? Math.sin(time * 40) * 0.14 : Math.sin(time * 2 + e.x) * 0.03)
+  // rolando (chutado): gira pro lado em que vai
+  ctx.rotate(e.slide ? (e.slide.dx || e.slide.dy) * time * 14 : hatching ? Math.sin(time * 40) * 0.14 : Math.sin(time * 2 + e.x) * 0.03)
   ctx.scale(1 + dying * 0.3, 1 - dying * 0.7)
   ctx.globalAlpha = dying ? 1 - dying : 1
   blit(ctx, crack, -w / 2, -h, w, h)
@@ -1016,13 +1018,30 @@ function drawEnemySprite(ctx, e, time, img) {
   const breathe = heavy && e.alive ? 1 + Math.sin(e.walkT * 2.5) * 0.04 : 1
   const stomp = heavy && e.alive ? 0.92 + k * 0.08 : 1 // amassa ao pisar
   const flip = rig ? 1 : DINOS.has(e.type) ? dinoFace(e) : e.dir === 'left' ? -1 : 1
+  // mundo 2: tricerátops batendo o pé (treme, chifres pra baixo), investindo (inclinado, com rastro) e tonto (balança);
+  // raptor gritando (empina a cabeça)
+  const tremble = e.alive && e.mode === 'wind' ? Math.sin(time * 70) * 0.035 : 0
+  const lean = !e.alive ? 0 : e.mode === 'wind' ? 0.1 : e.mode === 'charge' ? 0.14 : e.screamT > 0 ? -0.22 : 0
+  const sway = e.alive && e.mode === 'stun' ? Math.sin(time * 8) * 0.08 : 0
+  if (e.alive && e.mode === 'charge') {
+    const d = DIR_V[e.dir] ?? [0, 0]
+    for (const [k, a] of [[0.7, 0.12], [0.38, 0.25]]) {
+      ctx.save()
+      ctx.globalAlpha = a
+      ctx.translate(e.x + 0.5 - d[0] * k, feetY - d[1] * k)
+      ctx.rotate(lean * flip)
+      ctx.scale(flip, 1)
+      blit(ctx, img, -w / 2, -h, w, h)
+      ctx.restore()
+    }
+  }
 
   ctx.save()
   ctx.fillStyle = 'rgba(0,0,0,0.3)'
   ctx.beginPath(); ctx.ellipse(e.x + 0.5, feetY, 0.28 * (1 - dying), 0.07, 0, 0, Math.PI * 2); ctx.fill()
-  ctx.translate(e.x + 0.5, feetY - hop)
-  ctx.rotate(tilt)
-  ctx.scale(flip * (1 + dying * 0.3) * breathe / Math.sqrt(stomp), (1 - dying * 0.7) * stomp)
+  ctx.translate(e.x + 0.5 + tremble, feetY - hop)
+  ctx.rotate(tilt + lean * flip + sway)
+  ctx.scale(flip * (1 + dying * 0.3) * breathe / Math.sqrt(stomp), (1 - dying * 0.7) * stomp * (e.screamT > 0 ? 1.06 : 1))
   const blink = Math.sin(time * 40) > 0 ? 1 : 0.35
   ctx.globalAlpha = dying ? (1 - dying) * blink : e.hurtT > 0 ? blink : 1
   ctx.imageSmoothingQuality = 'high'
@@ -1030,6 +1049,20 @@ function drawEnemySprite(ctx, e, time, img) {
   else blit(ctx, img, -w / 2, -h, w, h)
   ctx.restore()
 
+  // tonto (tricerátops depois de bater): estrelinhas girando em cima da cabeça
+  if (e.alive && e.mode === 'stun') {
+    for (let i = 0; i < 3; i++) {
+      const a = time * 6 + (i * Math.PI * 2) / 3
+      const sx = e.x + 0.5 + Math.cos(a) * 0.32, sy = feetY - h - 0.08 + Math.sin(a) * 0.09
+      qrect(ctx, sx - Q * 2, sy - Q / 2, Q * 4, Q, '#ffe27a'); qrect(ctx, sx - Q / 2, sy - Q * 2, Q, Q * 4, '#ffe27a')
+    }
+  }
+  // raptor em alerta (ouviu o grito ou gritou): "!" vermelho em cima da cabeça
+  if (e.alive && e.alertT > 0) {
+    const ax = e.x + 0.5, ay = feetY - h - 0.12 + Math.sin(time * 12) * 0.03
+    qrect(ctx, ax - Q * 2, ay - Q * 9, Q * 4, Q * 10, '#2a0600'); qrect(ctx, ax - Q, ay - Q * 8, Q * 2, Q * 6, '#ff4b3a')
+    qrect(ctx, ax - Q * 2, ay + Q * 2, Q * 4, Q * 4, '#2a0600'); qrect(ctx, ax - Q, ay + Q * 3, Q * 2, Q * 2, '#ff4b3a')
+  }
   // bravo: sinalzinho vermelho de raiva em cima da cabeça
   if (e.angry && e.alive) {
     const ax = e.x + 0.5 + w * 0.32, ay = feetY - hop - h * 0.95
