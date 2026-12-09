@@ -11,8 +11,10 @@ import { PLAYER, setHero } from './engine/sprites.js'
 const W = 418, H = 235
 // MUNDO 1 (mar dos piratas): barquinho navegando. MUNDO 2 (terra dos dinossauros, public/solo/pixel/map-dino.png):
 // o rostinho do Pirb andando do portal da selva, pelo ninho do vulcão, até o templo do portal.
-const W1 = WORLD !== 2
-const MAP_SRC = W1 ? '/solo/pixel/map.png' : '/solo/pixel/map-dino.png'
+// MUNDO 3 (inferno, public/solo/pixel/map-hell.png): o rostinho anda do portal quebrado, passa pelo poço congelado e
+// chega na oficina do Santan.
+const W1 = WORLD === 1
+const MAP_SRC = { 1: '/solo/pixel/map.png', 2: '/solo/pixel/map-dino.png', 3: '/solo/pixel/map-hell.png' }[WORLD]
 const BOAT_SRC = W1
   ? ['/solo/pixel/map-boat-1.png', '/solo/pixel/map-boat-2.png'] // o barquinho do herói (2 quadros: balança nas ondas), de proa pra direita
   : ['/solo/pixel/map-hero.png', '/solo/pixel/map-hero.png'] // o rostinho do Pirb (pula de leve andando)
@@ -23,15 +25,19 @@ const ROUTE_W2 = [[95, 184], [102, 183], [108, 181], [113, 178], [119, 174], [12
   [233, 130], [246, 135], [258, 137], [269, 136], [276, 134], [281, 130], [287, 125], [294, 124], [302, 122], [308, 118], [310, 112],
   [309, 107], [304, 102], [299, 99], [294, 95], [293, 90], [297, 85], [304, 82], [311, 81], [318, 81], [326, 81], [332, 80], [338, 77],
   [343, 74], [346, 70]]
+const ROUTE_W3 = [[128, 186], [136, 184], [144, 183], [153, 181], [161, 180], [169, 178], [177, 176], [183, 172], [187, 167],
+  [188, 163], [192, 158], [198, 154], [206, 152], [213, 151], [221, 151], [229, 151], [236, 151], [252, 149], [258, 150], [266, 149],
+  [273, 147], [281, 145], [288, 143], [295, 141], [301, 138], [306, 134], [309, 130], [312, 123], [310, 117], [305, 111], [299, 107],
+  [293, 102], [294, 95], [299, 92], [306, 90], [313, 90], [320, 90], [327, 90], [334, 89], [341, 87], [346, 85], [350, 79]]
 const ROUTE = W1 ? [[114, 177], [123, 176], [136, 175], [153, 175], [165, 173], [179, 168], [186, 161], [191, 149], [196, 142], [208, 137],
   [215, 136], [235, 134], [270, 131], [288, 129], [297, 127], [308, 122], [311, 111], [307, 106], [298, 99], [297, 92],
-  [300, 87], [311, 84], [325, 82], [335, 77], [337, 74]] : ROUTE_W2
+  [300, 87], [311, 84], [325, 82], [335, 77], [337, 74]] : WORLD === 3 ? ROUTE_W3 : ROUTE_W2
 // mundo 1: fase 1 = o barco no cais da taverna, fase 2 = o naufrágio no recife, fase 3 = a beira do redemoinho
 // mundo 2: fase 1 = o portal da selva, fase 2 = ao lado do ninho do vulcão, fase 3 = a escada do templo
-const NODE_AT = W1 ? [0, 11, 24] : [0, 22, ROUTE_W2.length - 1]
+const NODE_AT = W1 ? [0, 11, 24] : WORLD === 3 ? [0, 15, ROUTE_W3.length - 1] : [0, 22, ROUTE_W2.length - 1]
 const NODES = NODE_AT.map((i) => ROUTE[i])
 // onde fica a plaquinha com o nome de cada fase (a da taverna vai pro cantinho de baixo, longe do botão)
-const LABEL_AT = W1 ? [[66, 214], [243, 150], [337, 90]] : [[70, 214], [246, 152], [346, 96]]
+const LABEL_AT = W1 ? [[66, 214], [243, 150], [337, 90]] : WORLD === 3 ? [[78, 214], [232, 172], [352, 100]] : [[70, 214], [246, 152], [346, 96]]
 
 // PROGRESSO no pontilhado do desenho: bolinhas douradas com contorno escuro, uma a cada 7 pixels, só por onde você já andou
 const SPACING = 7

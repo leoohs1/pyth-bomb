@@ -17,7 +17,7 @@
 // - wallBorder: parede própria só da borda da arena (na taverna, tábuas de madeira: a decoração fica presa nela)
 // - wall: blocos fixos próprios da fase ('hull' = casco de navio antigo: 4 desenhos misturados por posição)
 // - decor: decoração da borda ('hull' = escotilhas, portas de canhão, lampiões e rachaduras com energia roxa)
-// - music: música de fundo própria da fase (sem isso, toca /music/solo.mp3)
+// - music: música de fundo própria da fase (sem isso, toca /music/solo.mp3; null = sem música, só os efeitos)
 // - door: porta de saída própria da fase ('hull' = escotilha no convés, descendo pro casco antigo; 'tavern' = alçapão do porão da taverna)
 // - floor: chão próprio da fase ('deck' = convés de navio pirata, em sprites.js); sem isso, o chão do cenário
 // - crateTone: cor dos caixotes quebráveis ('wood' = madeira num tom padrão; sem isso, a cor do cenário)
@@ -26,7 +26,7 @@
 //   'jungle' / 'volcano' / 'ruins' = mundo 2 (dinossauros)
 // - vines (mundo 2): fração dos arbustos quebráveis que são CIPÓS e voltam a crescer uns segundos depois de explodidos
 //   (só os que não escondem item nem a porta). O broto aparece antes, pra dar tempo de sair de cima.
-// - tar (mundo 2): quantas manchas de PICHE no chão; quem pisa anda bem mais devagar (jogador e bichos)
+// - tar (mundo 2): quantas poças de PICHE no chão (1 casa cada, nunca coladas); quem pisa anda bem mais devagar (jogador e bichos)
 // - rocks (mundo 2): PEDRAS DE LAVA caindo do vulcão: a sombra aparece no chão (uma delas onde você está) e a pedra cai
 //   um pouco depois; mata quem estiver embaixo. { first: segundos até a 1ª, every: [min, max] entre as levas, count }
 const WORLD1 = [
@@ -38,29 +38,51 @@ const WORLD1 = [
 
 // MUNDO 2: a ERA DOS DINOSSAUROS. Depois do CHOP, o portal do fundo do porão leva os heróis pro passado.
 // Por enquanto só abre pelo endereço /solo?world=2 (não entra na corrida do sorteio da semana).
-// músicas do mundo 2: Pixabay (uso livre, sem crédito): 'Caveman Jungle Rumble' (BouncyRunner), '8-Bit Lava Song' (ArthurHale),
+// mundo 2 SEM música por enquanto (Halls, 09/12): `music: null` = só os efeitos. As faixas continuam em public/music
+// (solo-jungle, solo-lava, solo-raptor-boss) pra voltar depois. Pixabay (uso livre, sem crédito): 'Caveman Jungle Rumble'
+// (BouncyRunner; candidata nova: 'Jungle Tribe' de VasilYatsevich, em solo-hell/music-raw/dino1.mp3), '8-Bit Lava Song' (ArthurHale),
 // 'Velociraptors Escape' (Luis_Humanoide); sem silêncio nas pontas e no volume das outras (~-25 LUFS)
 const WORLD2 = [
-  { name: 'Fern Gully', tagline: 'The portal spat you out in a prehistoric jungle', music: '/music/solo-jungle.mp3', tileset: 'jungle', mood: 'jungle', vines: 0.45, enemies: { raptor: 2, trike: 3 }, powerups: ['bomb', 'fire', 'bomb', 'fire', 'speed'], bonus: { count: 2, pool: ['bomb', 'fire', 'speed', 'shield'] }, blockChance: 0.55 },
-  { name: 'Ash Nest', tagline: 'The volcano is waking up. So are the eggs', music: '/music/solo-lava.mp3', arrival: 'up the slope, into the smoking nest', tileset: 'volcano', mood: 'volcano', tar: 7, rocks: { first: 6, every: [4.5, 7], count: 2 }, enemies: { egg: 4, raptor: 2, trike: 1 }, powerups: ['bomb', 'fire', 'kick'], bonus: { count: 3, pool: ['bomb', 'fire', 'speed', 'speed', 'shield'] }, blockChance: 0.5 },
-  { name: 'Temple of Time', tagline: 'PLANCK guards the portal back home', music: '/music/solo-raptor-boss.mp3', arrival: 'through the old temple, to the time portal', tileset: 'ruins', mood: 'ruins', boss: 'planck', enemies: {}, powerups: ['bomb', 'bomb', 'fire', 'fire', 'speed'] },
+  { name: 'Fern Gully', tagline: 'The portal spat you out in a prehistoric jungle', music: null, tileset: 'jungle', mood: 'jungle', vines: 0.45, enemies: { raptor: 2, trike: 3 }, powerups: ['bomb', 'fire', 'bomb', 'fire', 'speed'], bonus: { count: 2, pool: ['bomb', 'fire', 'speed', 'shield'] }, blockChance: 0.55 },
+  { name: 'Ash Nest', tagline: 'The volcano is waking up. So are the eggs', music: null, arrival: 'up the slope, into the smoking nest', tileset: 'volcano', mood: 'volcano', tar: 9, rocks: { first: 6, every: [4.5, 7], count: 2 }, enemies: { egg: 4, raptor: 2, trike: 1 }, powerups: ['bomb', 'fire', 'kick'], bonus: { count: 3, pool: ['bomb', 'fire', 'speed', 'speed', 'shield'] }, blockChance: 0.5 },
+  { name: 'Temple of Time', tagline: 'PLANCK guards the portal back home', music: null, arrival: 'through the old temple, to the time portal', tileset: 'ruins', mood: 'ruins', boss: 'planck', enemies: {}, powerups: ['bomb', 'bomb', 'fire', 'fire', 'speed'] },
 ]
 
-// QUAL MUNDO esta corrida joga: /solo?world=2 abre o mundo dos dinossauros (teste); sem isso, o mundo 1 de sempre.
+// MUNDO 3: o INFERNO. O portal do Planck dá errado e joga os heróis no submundo (inspiração solta na Divina Comédia,
+// que é domínio público: portão de enxofre, o fundo congelado). Chefe: SANTAN (o diabo com cara de Papai Noel).
+// - vents (mundo 3): RESPIROS DE FOGO no chão: brilham e depois soltam uma labareda em cruz (a casa + as 4 vizinhas)
+//   por um instante; mata o jogador (os demônios não ligam). { count, idle: [min, max] segundos entre as labaredas }
+// - ice (mundo 3): manchas de GELO: no gelo você não para (se soltar a direção, continua deslizando até sair do gelo
+//   ou bater) e anda um pouco mais rápido. Os bichos andam normal.
+// Arte em pixel feita no ChatGPT (cenários hell/frozen/workshop, bichos, chefe, mapa). Músicas do Pixabay (uso livre): 'Creepy Devil Dance'
+// (moodmode), 'Frozen Nightmare' (TrenoX8), 'A Battle Worthy Of Christmas' (Potapapel); no volume das outras (~-25 LUFS).
+const WORLD3 = [
+  { name: 'Brimstone Gate', tagline: 'Wrong portal. Things are heating up', music: '/music/solo-hell.mp3', tileset: 'hell', vents: { count: 6, idle: [3.2, 5.5] }, enemies: { imp: 3, hound: 2 }, powerups: ['bomb', 'fire', 'bomb', 'fire', 'speed'], bonus: { count: 2, pool: ['bomb', 'fire', 'speed', 'shield'] }, blockChance: 0.55 },
+  { name: 'Frozen Pit', tagline: 'The deepest ring of hell is ice cold', music: '/music/solo-frozen.mp3', arrival: 'down the burning stairs, into the frozen pit', tileset: 'frozen', ice: 6, enemies: { ghost: 3, imp: 1, hound: 2 }, powerups: ['bomb', 'fire', 'kick'], bonus: { count: 3, pool: ['bomb', 'fire', 'speed', 'speed', 'shield'] }, blockChance: 0.5 },
+  { name: "Santan's Workshop", tagline: "SANTAN made a list. You're on it", music: '/music/solo-santan.mp3', arrival: 'past the frozen gate, into the burning workshop', tileset: 'workshop', boss: 'santan', enemies: {}, powerups: ['bomb', 'bomb', 'fire', 'fire', 'speed'] },
+]
+
+// QUAL MUNDO esta corrida joga: /solo?world=2 abre o mundo dos dinossauros, ?world=3 o inferno (teste); sem isso, o mundo 1.
+// O mundo 3 fica travado só no localhost até a Halls mandar liberar (WORLD3_OPEN).
 // TRAVADO: o mundo 2 só abre no servidor de teste (localhost) até o lançamento na semana de 14/12.
 // No site (pythbomb.com) o ?world=2 é ignorado e cai no mundo 1. Pra liberar, troque WORLD2_OPEN pra true.
 const WORLD2_OPEN = false
+const WORLD3_OPEN = false
 const DEV = import.meta.env?.DEV ?? true // fora do Vite (simulação em node) conta como teste
 export const WORLD = (() => {
-  if (!WORLD2_OPEN && !DEV) return 1
-  try { return Number(new URLSearchParams(window.location.search).get('world')) === 2 ? 2 : 1 } catch { return 1 }
+  let w = 1
+  try { w = Number(new URLSearchParams(window.location.search).get('world')) } catch { return 1 }
+  if (w === 2 && (WORLD2_OPEN || DEV)) return 2
+  if (w === 3 && (WORLD3_OPEN || DEV)) return 3
+  return 1
 })()
-export const LEVELS = WORLD === 2 ? WORLD2 : WORLD1
+export const LEVELS = { 2: WORLD2, 3: WORLD3 }[WORLD] ?? WORLD1
 
 // textos de cada mundo (mapa de início e tela de vitória)
 export const WORLD_TEXT = {
   1: { title: 'Dungeon Run', intro: "Sail from the tavern to the shark's lair", win: 'You escaped the dungeon!', beaten: 'CHOP is beaten!' },
   2: { title: 'Jurassic Run', intro: 'Find the way back through the age of dinosaurs', win: 'You escaped the Jurassic!', beaten: 'PLANCK is beaten!' },
+  3: { title: 'Inferno Run', intro: 'Wrong portal! Escape the underworld', win: 'You escaped the underworld!', beaten: 'SANTAN is beaten!' },
 }[WORLD]
 
 // Fases guardadas pra uma continuação (ou outro tema): ainda NÃO entram na corrida. Pra usar, é só acrescentar em LEVELS.

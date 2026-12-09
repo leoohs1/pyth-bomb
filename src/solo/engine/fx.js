@@ -133,7 +133,7 @@ export function consumeEvents(s) {
     } else if (ev.type === 'frenzy') {
       // o CHOP vai disparar: anel vermelho e o aviso por cima dele
       add({ kind: 'ring', x: cx, y: cy, life: 0.6, color: '255, 90, 90', big: true })
-      add({ kind: 'text', text: s.boss?.kind === 'planck' ? 'CHARGE!' : 'FRENZY!', x: cx, y: cy - 1.6, vy: -0.25, life: 1.1, color: '#ff5a5a', big: true })
+      add({ kind: 'text', text: s.boss?.kind === 'shark' || !s.boss?.kind ? 'FRENZY!' : 'CHARGE!', x: cx, y: cy - 1.6, vy: -0.25, life: 1.1, color: '#ff5a5a', big: true })
     } else if (ev.type === 'bossCrash') {
       // bateu na parede/caixa: pancada, poeira e pedaços voando
       add({ kind: 'ring', x: cx, y: cy, life: 0.5, color: '255, 255, 255', big: true })
@@ -144,7 +144,7 @@ export function consumeEvents(s) {
       }
       for (let i = 0; i < 6; i++) add({ kind: 'dust', x: cx + rand(-0.5, 0.5), y: cy + rand(-0.4, 0.4), life: rand(0.4, 0.7), size: rand(0.18, 0.3) })
     } else if (ev.type === 'collectors') {
-      add({ kind: 'text', text: s.boss?.kind === 'planck' ? 'RAPTORS!' : 'DEBT COLLECTORS!', x: cx, y: cy - 1.8, vy: -0.2, life: 2.2, color: '#ffe7a0', big: true })
+      add({ kind: 'text', text: ({ planck: 'RAPTORS!', santan: 'LITTLE HELPERS!' })[s.boss?.kind] ?? 'DEBT COLLECTORS!', x: cx, y: cy - 1.8, vy: -0.2, life: 2.2, color: '#ffe7a0', big: true })
     } else if (ev.type === 'itemDrop') {
       // um item caiu na arena: anel dourado e faíscas
       add({ kind: 'ring', x: cx, y: cy, life: 0.5, color: '255, 230, 150', big: true })
@@ -218,6 +218,21 @@ export function consumeEvents(s) {
       // o tempo para: anéis rosa enormes e o aviso
       for (let i = 0; i < 3; i++) add({ kind: 'ring', x: cx, y: cy, life: 0.6 + i * 0.35, color: '255, 150, 235', big: true })
       add({ kind: 'text', text: 'TIME STOP!', x: cx, y: cy - 1.9, vy: -0.15, life: 2.2, color: '#ff8fe8', big: true })
+    } else if (ev.type === 'impPoof') {
+      // MUNDO 3: o diabinho some (ou aparece) numa nuvem de fumaça roxa
+      for (let i = 0; i < 7; i++) add({ kind: 'dust', x: cx + rand(-0.3, 0.3), y: cy + rand(-0.3, 0.2), life: rand(0.35, 0.6), size: rand(0.16, 0.28) })
+      add({ kind: 'ring', x: cx, y: cy, life: 0.35, color: ev.arrive ? '255, 90, 60' : '170, 110, 255', big: false })
+      if (!ev.arrive) add({ kind: 'text', text: 'POOF!', x: cx, y: cy - 0.8, vy: -0.4, life: 0.7, color: '#d8b5ff' })
+    } else if (ev.type === 'ventBurst') {
+      for (let i = 0; i < 8; i++) {
+        const a = rand(-Math.PI, 0), sp = rand(1, 2.6)
+        add({ kind: 'spark', x: cx, y: cy, life: rand(0.3, 0.6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, color: Math.random() < 0.6 ? '255, 130, 40' : '255, 220, 120' })
+      }
+    } else if (ev.type === 'giftWind') {
+      add({ kind: 'text', text: 'HO HO HO!', x: cx, y: cy - 2.6, vy: -0.3, life: 1, color: '#ff8a7a', big: true })
+    } else if (ev.type === 'giftLand') {
+      add({ kind: 'ring', x: cx, y: cy, life: 0.3, color: '255, 210, 80', big: false })
+      for (let i = 0; i < 3; i++) add({ kind: 'dust', x: cx + rand(-0.3, 0.3), y: cy + 0.3, life: rand(0.3, 0.5), size: rand(0.1, 0.18) })
     } else if (ev.type === 'playerHit') {
       flash = 0.18
     }

@@ -19,6 +19,12 @@
 // - Ovo: parado e inofensivo; depois de um tempo (mais rápido se você chega perto) treme e CHOCA um raptor.
 //   Explodir o ovo antes resolve. Conta como inimigo (a porta só abre sem ovos). Com o CHUTE dá pra chutar o ovo:
 //   ele sai rolando e, se bater num bicho, derruba o bicho (e o ovo quebra junto).
+// MUNDO 3 (inferno):
+// - Diabinho (imp): vaga meio sem rumo e, de tempos em tempos, SOME numa nuvem de fumaça e reaparece em outro canto.
+// - Cão do inferno (hound): rápido, persegue quem chega perto e deixa um RASTRO DE BRASAS por onde passa (brasa queima
+//   o jogador; some em 1,6 s).
+// - Alma penada (ghost): lenta, mas ATRAVESSA as caixas e vem atrás de você de longe. Dentro de uma caixa o fogo não
+//   pega nela... a não ser que a caixa exploda com ela dentro.
 // Os FUDs continuam existindo: é o que o chefe (o Tubarão) solta na arena.
 import { FLOOR, BLOCK, BURN_TIME, KICK_SPEED } from './constants.js'
 import { tileAt } from './level.js'
@@ -38,7 +44,15 @@ export const ENEMY_TYPES = {
   raptor: { name: 'Raptor', speed: 2.45, turnChance: 0.35, chase: 0.7, chaseRange: 6 },
   trike: { name: 'Trike', speed: 1.35, turnChance: 0, chase: 0 },
   egg: { name: 'Dino Egg', speed: 0, still: true, harmless: true, hatch: [16, 34], hatchNear: 3 },
+  imp: { name: 'Imp', speed: 2.0, turnChance: 0.4, chase: 0.35, chaseRange: 6, poof: [4.5, 8] },
+  hound: { name: 'Hellhound', speed: 2.3, turnChance: 0.3, chase: 0.8, chaseRange: 7, embers: true },
+  ghost: { name: 'Lost Soul', speed: 0.95, turnChance: 0.3, chase: 0.85, chaseRange: 8, phase: true, calm: 7 }, // calm: só vaga nos primeiros 7 s da fase
 }
+
+// BRASAS que o cão do inferno deixa pelo caminho (segundos acesas) e a fumaça do diabinho (reaparecendo: inofensivo)
+export const EMBER = { life: 1.6 }
+export const IMP = { appear: 0.45 }
+export const emberAt = (s, x, y) => !!s.embers?.some((m) => m.x === x && m.y === y && m.t > 0)
 
 // o ovo choca: quanto tempo treme antes (aviso) e quanto mais rápido o relógio corre com o jogador perto
 export const EGG = { wobble: 1.6, nearRate: 2.5 }
@@ -66,11 +80,15 @@ export function makeEnemy(type, x, y) {
   const kind = ENEMY_TYPES[type]
   const hp = kind.hp ?? 1
   const hatchT = kind.hatch ? kind.hatch[0] + Math.random() * (kind.hatch[1] - kind.hatch[0]) : null
-  return { hatchT, type, x, y, tx: x, ty: y, dir: null, alive: true, deathT: 0, walkT: Math.random() * 10, hp, hurtT: 0, angry: false, bombT: null } // bombT: segundos que faltam pra cabeça-bomba explodir (null = ainda não virou bomba)
+  const poofT = kind.poof ? kind.poof[0] + Math.random() * (kind.poof[1] - kind.poof[0]) : null
+  return { poofT, hatchT, type, x, y, tx: x, ty: y, dir: null, alive: true, deathT: 0, walkT: Math.random() * 10, hp, hurtT: 0, angry: false, bombT: null } // bombT: segundos que faltam pra cabeça-bomba explodir (null = ainda não virou bomba)
 }
 
-function open(s, x, y) {
-  return tileAt(s.level, x, y) === FLOOR && !s.bombs.some((b) => b.x === x && b.y === y)
+function open(s, x, y, e = null) {
+  const t = tileAt(s.level, x, y)
+  // alma penada atravessa caixas (mas não paredes nem bombas)
+  const ok = t === FLOOR || (t === BLOCK && e && ENEMY_TYPES[e.type]?.phase)
+  return ok && !s.bombs.some((b) => b.x === x && b.y === y)
 }
 
 // direção de (x0,y0) até o jogador se ele está na mesma linha/coluna, a no máximo `range` casas e sem parede, caixa ou
@@ -89,8 +107,8 @@ function seePlayer(s, x0, y0, range) {
 
 function chooseDir(s, e, random) {
   const base = e.bombT != null ? BOMBHEAD_KIND : ENEMY_TYPES[e.type]
-  const kind = e.alertT > 0 ? { ...base, chase: 1, chaseRange: 99 } : base // raptor em alerta: vem atrás de qualquer lugar
-  const options = Object.keys(DIRS).filter((d) => open(s, e.tx + DIRS[d].dx, e.ty + DIRS[d].dy))
+  const kind = e.alertT > 0 ? { ...base, chase: 1, chaseRange: 99 } : base.calm && s.time < base.calm ? { ...base, chase: 0 } : base // raptor em alerta: vem atrás de qualquer lugar; alma penada: começa calma
+  const options = Object.keys(DIRS).filter((d) => open(s, e.tx + DIRS[d].dx, e.ty + DIRS[d].dy, e))
   if (!options.length) return null
   // evita dar meia-volta, a não ser em beco sem saída
   const forward = options.filter((d) => d !== OPPOSITE[e.dir])
@@ -220,10 +238,32 @@ function rollEgg(s, e, dt) {
   }
 }
 
+// DIABINHO: some na fumaça e reaparece numa casa livre a 3-7 casas dele, longe do jogador
+function impPoof(s, e, random) {
+  const p = s.player
+  const spots = []
+  for (let y = 1; y < s.level.rows - 1; y++) {
+    for (let x = 1; x < s.level.cols - 1; x++) {
+      const d = Math.abs(x - e.tx) + Math.abs(y - e.ty)
+      if (d < 3 || d > 7 || !open(s, x, y)) continue
+      if (p.alive && Math.abs(x - p.x) + Math.abs(y - p.y) < 3) continue
+      if (s.flames.some((f) => f.x === x && f.y === y) || s.enemies.some((o) => o !== e && o.alive && Math.round(o.x) === x && Math.round(o.y) === y)) continue
+      spots.push([x, y])
+    }
+  }
+  if (!spots.length) return false
+  const [x, y] = spots[Math.floor(random() * spots.length)]
+  s.events.push({ type: 'impPoof', x: e.x, y: e.y }, { type: 'impPoof', x, y, arrive: true })
+  e.x = e.tx = x; e.y = e.ty = y; e.dir = null
+  e.appearT = IMP.appear
+  return true
+}
+
 export function updateEnemy(s, e, dt, random = Math.random) {
   if (!e.alive) { e.deathT += dt; return }
   e.walkT += dt
   e.hurtT = Math.max(0, e.hurtT - dt)
+  if (e.appearT > 0) e.appearT = Math.max(0, e.appearT - dt)
   if (ENEMY_TYPES[e.type].still) { // ovo: só o relógio de chocar (corre mais rápido com o jogador perto)
     if (e.slide && s.timeStop <= 0) { rollEgg(s, e, dt); if (!e.alive) return }
     const p = s.player
@@ -240,15 +280,29 @@ export function updateEnemy(s, e, dt, random = Math.random) {
   if (e.bombT != null) e.bombT -= dt
   if (e.type === 'trike' && updateTrike(s, e, dt)) return
   if (e.type === 'raptor' && updateRaptor(s, e, dt)) return
+  if (e.poofT != null && e.bombT == null) {
+    e.poofT -= dt
+    if (e.poofT <= 0 && e.x === e.tx && e.y === e.ty) {
+      const k = ENEMY_TYPES[e.type].poof
+      e.poofT = k[0] + random() * (k[1] - k[0])
+      if (impPoof(s, e, random)) return
+    }
+  }
   let step = (e.bombT != null ? BOMBHEAD_KIND : ENEMY_TYPES[e.type]).speed * (e.angry ? 1.4 : 1) * (e.alertT > 0 ? RAPTOR.alertSpeed : 1) * dt * (onTar(s, e.x, e.y) ? TAR_SLOW + 0.15 : 1)
 
   // chegou no centro de uma casa: escolhe pra onde ir
   if (e.x === e.tx && e.y === e.ty) {
     e.dir = chooseDir(s, e, random)
     if (!e.dir) return
+    if (ENEMY_TYPES[e.type].embers) { // cão do inferno: a casa que ele deixa fica em brasa
+      if (!s.embers) s.embers = []
+      const old = s.embers.find((m) => m.x === e.tx && m.y === e.ty)
+      if (old) old.t = EMBER.life
+      else s.embers.push({ x: e.tx, y: e.ty, t: EMBER.life })
+    }
     e.tx += DIRS[e.dir].dx
     e.ty += DIRS[e.dir].dy
-  } else if (!open(s, e.tx, e.ty)) {
+  } else if (!open(s, e.tx, e.ty, e)) {
     // soltaram uma bomba na frente: dá meia-volta
     e.tx -= DIRS[e.dir].dx
     e.ty -= DIRS[e.dir].dy

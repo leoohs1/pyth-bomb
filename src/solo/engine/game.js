@@ -14,10 +14,16 @@ import {
 import { makeLevel, makeArena, tileAt, setTile } from './level.js'
 import { LEVELS } from './levels.js'
 import { hullWallOf, TAVERN_KEG, TAVERN_BARREL } from './wallmix.js'
-import { makeEnemy, updateEnemy, kickEgg, ENEMY_TYPES, BOMBHEAD, onTar, TAR_SLOW } from './enemies.js'
+import { makeEnemy, updateEnemy, kickEgg, ENEMY_TYPES, BOMBHEAD, onTar, TAR_SLOW, emberAt } from './enemies.js'
 import { makeBoss, updateBoss, bossTouchesPlayer, bossDangerous, jetAt, nearHole } from './boss.js'
 import { makePlanck, updatePlanck, planckDangerous, laserAt } from './planck.js'
-import { updateRocks, rockAt, vineBurned, updateVines } from './hazards.js'
+import { makeSantan, updateSantan, santanDangerous } from './santan.js'
+import { updateRocks, rockAt, vineBurned, updateVines, makeVents, updateVents, ventAt, onIce, ICE } from './hazards.js'
+
+// cada chefe: como nasce, como se mexe e quando machuca quem encosta (o CHOP é o padrão)
+const BOSS_MAKE = { planck: makePlanck, santan: makeSantan }
+const BOSS_UPDATE = { planck: updatePlanck, santan: updateSantan }
+const BOSS_DANGER = { planck: planckDangerous, santan: santanDangerous }
 
 // o orbe do Planck parou o tempo: o jogador anda a essa fração da velocidade
 const TIME_STOP_SLOW = 0.45
@@ -155,8 +161,11 @@ function loadLevel(run, random) {
   const taken = [[start.x, start.y]] // casas já "ocupadas": o início, e depois cada bicho e poça colocados
   const enemies = []
   for (const [type, n] of Object.entries(cfg.enemies)) {
+    // alma penada atravessa caixas: a distância andando não protege, então nasce BEM longe do início
+    const ghostSpots = ENEMY_TYPES[type].phase ? calm.filter(([x, y]) => far(x, y) >= 13) : null
     for (let i = 0; i < n; i++) {
-      let spot = spreadPick(calm, taken, random, [5, 4, 3, 0]) ?? spreadPick(spots, taken, random, [5, 4, 3, 0])
+      let spot = (ghostSpots && spreadPick(ghostSpots.filter((c) => calm.includes(c)), taken, random, [4, 3, 0])) ??
+        spreadPick(calm, taken, random, [5, 4, 3, 0]) ?? spreadPick(spots, taken, random, [5, 4, 3, 0])
       if (spot) for (const list of [calm, spots]) { const k = list.indexOf(spot); if (k >= 0) list.splice(k, 1) }
       if (!spot) {
         // mapa muito cheio: abre espaço num bloco qualquer longe do início
@@ -219,16 +228,45 @@ function loadLevel(run, random) {
       if (random() < cfg.vines) vines.add(x + ',' + y)
     }
   }
-  // mundo 2: manchas de PICHE (levels.js `tar`): cada uma é uma casa e mais 1 ou 2 vizinhas, longe do início
+  // mundo 2: poças de PICHE (levels.js `tar`): uma casa cada, longe do início e pelo menos 3 casas uma da outra
   const tar = new Set()
   if (cfg.tar) {
+    // espalhadas pela arena: cada mancha nasce o mais longe possível do início e das outras (antes vinham amontoadas)
     const cand = shuffle([...cellsOf(level, FLOOR), ...cellsOf(level, BLOCK)].filter(([x, y]) => far(x, y) >= 4), random)
-    for (let i = 0, n = 0; i < cand.length && n < cfg.tar; i++) {
+    const seeds = [[start.x, start.y]]
+    for (let n = 0; n < cfg.tar; n++) {
+      const c = spreadPick(cand, seeds, random, [7, 5, 4, 3])
+      if (!c) break
+      cand.splice(cand.indexOf(c), 1)
+      seeds.push(c)
+      tar.add(c[0] + ',' + c[1]) // uma casa só por poça, e nunca duas juntas (a Halls achou poluído)
+    }
+  }
+
+  // mundo 3: RESPIROS DE FOGO (levels.js `vents`): em casas de chão livres desde o começo, longe do início e entre si
+  let vents = []
+  if (cfg.vents) {
+    const free = cellsOf(level, FLOOR).filter(([x, y]) => far(x, y) >= 5 && !taken.some(([tx, ty]) => tx === x && ty === y))
+    const picks = []
+    for (let i = 0; i < cfg.vents.count; i++) {
+      const c = spreadPick(free, [...taken, ...picks], random, [4, 3, 2])
+      if (!c) break
+      free.splice(free.indexOf(c), 1)
+      picks.push(c)
+    }
+    vents = makeVents(picks, cfg.vents, random)
+  }
+  // mundo 3: manchas de GELO (levels.js `ice`): cada uma é uma casa e mais 2 a 4 vizinhas, longe do início
+  const ice = new Set()
+  if (cfg.ice) {
+    const cand = shuffle([...cellsOf(level, FLOOR), ...cellsOf(level, BLOCK)].filter(([x, y]) => far(x, y) >= 3), random)
+    for (let i = 0, n = 0; i < cand.length && n < cfg.ice; i++) {
       const [x, y] = cand[i]
-      if ([...tar].some((k) => { const [tx, ty] = k.split(',').map(Number); return Math.abs(tx - x) + Math.abs(ty - y) < 3 })) continue
-      tar.add(x + ',' + y)
-      const nb = shuffle([[1, 0], [-1, 0], [0, 1], [0, -1]], random).filter(([dx, dy]) => tileAt(level, x + dx, y + dy) !== WALL && far(x + dx, y + dy) >= 3)
-      for (const [dx, dy] of nb.slice(0, 1 + Math.floor(random() * 2))) tar.add(x + dx + ',' + (y + dy))
+      if ([...ice].some((k) => { const [tx, ty] = k.split(',').map(Number); return Math.abs(tx - x) + Math.abs(ty - y) < 4 })) continue
+      ice.add(x + ',' + y)
+      const ring = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, -1]]
+      const nb = shuffle(ring, random).filter(([dx, dy]) => tileAt(level, x + dx, y + dy) !== WALL && far(x + dx, y + dy) >= 2)
+      for (const [dx, dy] of nb.slice(0, 2 + Math.floor(random() * 3))) ice.add(x + dx + ',' + (y + dy))
       n++
     }
   }
@@ -238,6 +276,11 @@ function loadLevel(run, random) {
     items,
     level,
     vines,
+    vents,
+    ventCfg: cfg.vents ?? null,
+    ice: ice.size ? ice : null,
+    embers: [],   // brasas do cão do inferno: { x, y, t }
+    gifts: [],    // presentes-bomba do Santan voando: { x0, y0, x, y, t, dur }
     regrow: [],   // cipós esperando pra crescer de novo: { x, y, t }
     tar: tar.size ? tar : null,
     rocks: [],    // pedras de lava caindo: { x, y, t, state: 'warn' | 'hit' }
@@ -280,7 +323,7 @@ function loadLevel(run, random) {
 // fase de chefe: arena aberta, sem blocos; a porta aparece quando o chefe morre
 function loadBossLevel(run, random = Math.random) {
   const cfg = LEVELS[run.levelIndex]
-  const level = makeArena({ hole: cfg.boss !== 'planck' }) // o templo do Planck não tem buraco: ele sai de um portal do tempo
+  const level = makeArena({ hole: cfg.boss === 'shark' }) // só o CHOP tem buraco (o Planck sai de um portal, o Santan de uma fornalha)
   // Chega com o que já tinha E GANHA de presente: 1 bomba a mais, 1 de alcance a mais e um ESCUDO (assim a luta não fica
   // impossível, principalmente depois de morrer e perder tudo). As melhorias (bombas, fogo, bota) ficam escondidas
   // em caixas espalhadas pela arena: quebrando elas dá pra se preparar antes do CHOP sair.
@@ -314,8 +357,9 @@ function loadBossLevel(run, random = Math.random) {
       facing: 'down', moving: false, walkT: 0,
     },
     enemies: [],
-    boss: (cfg.boss === 'planck' ? makePlanck : makeBoss)((level.cols - 1) / 2, (level.rows - 1) / 2),
+    boss: (BOSS_MAKE[cfg.boss] ?? makeBoss)((level.cols - 1) / 2, (level.rows - 1) / 2),
     vines: null, regrow: [], tar: null, rocks: [], rockCfg: null, rockT: null, timeStop: 0,
+    vents: [], ventCfg: null, ice: null, embers: [], gifts: [],
     tileset: cfg.tileset ?? 'temple',
     mood: cfg.mood ?? null,
     floor: cfg.floor ?? null, // visual próprio da arena do chefe (levels.js)
@@ -472,6 +516,12 @@ function explode(s, bomb) {
         if (!s.burning.some((b) => b.x === x && b.y === y)) {
           s.burning.push({ x, y, t: BURN_TIME })
           s.events.push({ type: 'blockBroken', x, y })
+        }
+        // alma penada escondida dentro da caixa que explodiu: vai junto
+        for (const e of s.enemies) {
+          if (!e.alive || !ENEMY_TYPES[e.type].phase || Math.round(e.x) !== x || Math.round(e.y) !== y) continue
+          e.alive = false; e.deathT = 0
+          s.events.push({ type: 'enemyHit', x: e.x, y: e.y, killed: true })
         }
         // só desenho: a ponta do fogo entra um pouco na caixa (não machuca ninguém)
         prev.sides |= SIDE[name]
@@ -650,8 +700,13 @@ export function update(s, controls, dt) {
 
   // --- jogador
   if (p.alive && s.status === 'playing') {
-    const dir = controls.direction()
+    let dir = controls.direction()
     p.moving = false
+    // gelo (mundo 3): soltou a direção em cima do gelo = continua deslizando pro último lado
+    const iced = onIce(s, p.x, p.y)
+    if (!iced) p.iceDir = null
+    else if (dir) p.iceDir = dir
+    else if (p.iceDir) dir = p.iceDir
     if (dir) {
       const d = DIRS[dir]
       const bx = p.x, by = p.y
@@ -659,9 +714,10 @@ export function update(s, controls, dt) {
       const kicked = tryKick(s, p, d)
       if (!kicked) {
         // piche (mundo 2) e o tempo parado pelo orbe do Planck deixam o jogador lento
-        const v = p.speed * dt * (onTar(s, p.x, p.y) ? TAR_SLOW : 1) * (s.timeStop > 0 ? TIME_STOP_SLOW : 1)
+        const v = p.speed * dt * (onTar(s, p.x, p.y) ? TAR_SLOW : 1) * (s.timeStop > 0 ? TIME_STOP_SLOW : 1) * (iced ? ICE.speed : 1)
         if (d.dx) moveAxis(s, p, 'x', 'y', d.dx, v)
         else moveAxis(s, p, 'y', 'x', d.dy, v)
+        if (p.iceDir && p.x === bx && p.y === by) p.iceDir = null // deslizando e bateu: para
       }
       p.facing = dir
       if (dir === 'left') p.flip = true // a arte fica espelhada indo pra esquerda
@@ -671,7 +727,7 @@ export function update(s, controls, dt) {
     }
     if (controls.takeBomb()) {
       const x = Math.round(p.x), y = Math.round(p.y)
-      if (s.bombs.length < p.maxBombs && !bombAt(s, x, y) && tileAt(s.level, x, y) === FLOOR) {
+      if (s.bombs.filter((q) => !q.gift).length < p.maxBombs && !bombAt(s, x, y) && tileAt(s.level, x, y) === FLOOR) { // presentes do Santan não contam
         const fuse = p.detonator ? DETONATOR_FUSE : FUSE_TIME
         s.bombs.push({ x, y, timer: fuse, fuse, range: p.range, passable: true, remote: p.detonator })
         s.events.push({ type: 'bombPlaced', x, y })
@@ -731,9 +787,15 @@ export function update(s, controls, dt) {
   // --- perigos do mundo 2 (pedras de lava, cipós crescendo de novo)
   updateRocks(s, dt)
   updateVines(s, dt)
+  // --- perigos do mundo 3 (respiros de fogo, brasas do cão do inferno)
+  updateVents(s, dt)
+  if (s.embers?.length) {
+    for (const m of s.embers) m.t -= dt
+    s.embers = s.embers.filter((m) => m.t > 0)
+  }
 
   // --- chefe
-  if (s.boss) (s.boss.kind === 'planck' ? updatePlanck : updateBoss)(s, dt)
+  if (s.boss) (BOSS_UPDATE[s.boss.kind] ?? updateBoss)(s, dt)
 
   // --- porta aberta: aparece o baú
   if (!s.chest && doorOpen(s)) s.chest = spawnChest(s)
@@ -779,7 +841,9 @@ export function update(s, controls, dt) {
     else if (rockAt(s, px, py)) killPlayer(s, 'rock')
     else if (laserAt(s, px, py)) killPlayer(s, 'laser')
     else if (touching) { if (touching.bombT != null) touching.bombT = 0; else killPlayer(s, touching.type) } // cabeça-bomba encostou: explode
-    else if (s.boss?.alive && (s.boss.kind === 'planck' ? planckDangerous : bossDangerous)(s.boss) && bossTouchesPlayer(s.boss, p)) killPlayer(s, s.boss.kind === 'planck' ? 'planck' : 'boss')
+    else if (ventAt(s, px, py)) killPlayer(s, 'vent')
+    else if (emberAt(s, px, py)) killPlayer(s, 'ember')
+    else if (s.boss?.alive && (BOSS_DANGER[s.boss.kind] ?? bossDangerous)(s.boss) && bossTouchesPlayer(s.boss, p)) killPlayer(s, BOSS_DANGER[s.boss.kind] ? s.boss.kind : 'boss')
 
     // pega power-up
     for (const pu of s.powerups) {

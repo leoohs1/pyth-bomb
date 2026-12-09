@@ -82,3 +82,40 @@ export function updateVines(s, dt) {
   }
   s.regrow = s.regrow.filter((g) => !g.done)
 }
+
+// ---- MUNDO 3 (inferno)
+// RESPIROS DE FOGO: cada um espera um tempo (idle), BRILHA (warn) e solta uma labareda em cruz (a casa + as 4 vizinhas
+// que não são parede nem caixa) por `burst` segundos. Mata o jogador; os demônios são à prova de fogo.
+export const VENT = { warn: 1.05, burst: 0.65 }
+
+export function makeVents(cells, cfg, random = Math.random) {
+  return cells.map(([x, y]) => ({ x, y, state: 'idle', t: 1.5 + random() * (cfg.idle[1] - 0.5), tiles: [] }))
+}
+
+export function updateVents(s, dt, random = Math.random) {
+  if (!s.vents?.length) return
+  const [lo, hi] = s.ventCfg?.idle ?? [3.5, 5.5]
+  for (const v of s.vents) {
+    v.t -= dt
+    if (v.t > 0) continue
+    if (v.state === 'idle') {
+      v.state = 'warn'; v.t = VENT.warn
+      s.events.push({ type: 'ventWarn', x: v.x, y: v.y })
+    } else if (v.state === 'warn') {
+      v.state = 'burst'; v.t = VENT.burst
+      v.tiles = [[v.x, v.y], ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [v.x + dx, v.y + dy])
+        .filter(([x, y]) => tileAt(s.level, x, y) === FLOOR)]
+      s.shake = Math.min(0.25, s.shake + 0.08)
+      s.events.push({ type: 'ventBurst', x: v.x, y: v.y })
+    } else {
+      v.state = 'idle'; v.t = lo + random() * (hi - lo); v.tiles = []
+    }
+  }
+}
+
+// a labareda de um respiro está nessa casa agora? (mata)
+export const ventAt = (s, x, y) => !!s.vents?.some((v) => v.state === 'burst' && v.tiles.some(([tx, ty]) => tx === x && ty === y))
+
+// GELO: manchas (cada uma uma casa e mais 2 a 4 vizinhas); quem está numa casa de gelo
+export const ICE = { speed: 1.25 }
+export const onIce = (s, x, y) => !!s.ice?.has(Math.round(x) + ',' + Math.round(y))

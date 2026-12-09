@@ -681,3 +681,23 @@
   .solo-page.is-touch .solo-pad { justify-self: start; margin: 0 0 4px 10px; }
   .solo-page.is-touch .solo-tbtns { margin: 54px 10px 4px 0; } /* o botão de pausa fica abaixo do botão de som */
 }
+
+/* ícone em imagem no placar (o KICK: a ficha em pixel no lugar do emoji de perna) */
+.solo-hud-ico { width: 1.25em; height: 1.25em; vertical-align: -0.25em; image-rendering: pixelated; }
+
+/* Mundos 2 e 3: um fundo em pixel por fase (418x235, ChatGPT 09/12), pelo cenário da fase. O meio é vazio: a arena fica por cima */
+.solo-page.is-jungle, .solo-page.is-volcano, .solo-page.is-ruins,
+.solo-page.is-hell, .solo-page.is-frozen, .solo-page.is-workshop { image-rendering: pixelated; }
+.solo-page.is-jungle { background: linear-gradient(rgba(10, 8, 18, 0.1), rgba(10, 8, 18, 0.1)), url('/solo/pixel/bg-jungle.png') center 50% / cover no-repeat, #0d0b14; }
+.solo-page.is-volcano { background: linear-gradient(rgba(10, 8, 18, 0.1), rgba(10, 8, 18, 0.1)), url('/solo/pixel/bg-volcano.png') center 50% / cover no-repeat, #0d0b14; }
+.solo-page.is-ruins { background: linear-gradient(rgba(10, 8, 18, 0.1), rgba(10, 8, 18, 0.1)), url('/solo/pixel/bg-ruins.png') center 50% / cover no-repeat, #0d0b14; }
+.solo-page.is-hell { background: linear-gradient(rgba(10, 8, 18, 0.1), rgba(10, 8, 18, 0.1)), url('/solo/pixel/bg-hell.png') center 50% / cover no-repeat, #0d0b14; }
+.solo-page.is-frozen { background: linear-gradient(rgba(10, 8, 18, 0.1), rgba(10, 8, 18, 0.1)), url('/solo/pixel/bg-frozen.png') center 50% / cover no-repeat, #0d0b14; }
+.solo-page.is-workshop { background: linear-gradient(rgba(10, 8, 18, 0.1), rgba(10, 8, 18, 0.1)), url('/solo/pixel/bg-workshop.png') center 50% / cover no-repeat, #0d0b14; }
+/* com o fundo cheio de detalhes, título, legenda e placar ganham sombra/fundinho pra dar pra ler (como no quartel) */
+:is(.is-jungle, .is-volcano, .is-ruins, .is-hell, .is-frozen, .is-workshop) .solo-top h1,
+:is(.is-jungle, .is-volcano, .is-ruins, .is-hell, .is-frozen, .is-workshop) .solo-back { text-shadow: 0 2px 10px #000, 0 0 3px #000; }
+:is(.is-jungle, .is-volcano, .is-ruins, .is-hell, .is-frozen, .is-workshop) .solo-hud { background: rgba(14, 10, 26, 0.88); }
+:is(.is-jungle, .is-volcano, .is-ruins, .is-hell, .is-frozen, .is-workshop) .solo-keys {
+  background: rgba(10, 8, 18, 0.78); border: 1px solid rgba(201, 162, 74, 0.35); border-radius: 10px; padding: 6px 16px;
+}

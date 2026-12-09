@@ -239,8 +239,8 @@ const TILESETS = {
     wall: '/solo/military-wall.webp',
     block: ['/solo/military-crate.webp', '/solo/military-crate-2.webp', '/solo/military-crate-3.webp', '/solo/military-crate-4.webp'],
   },
-  // MUNDO 2 (Jurassic Run): só existem em pixel
-  ...Object.fromEntries(['jungle', 'volcano', 'ruins'].map((t) => [t, {
+  // MUNDOS 2 (Jurassic Run) e 3 (Inferno Run): só existem em pixel
+  ...Object.fromEntries(['jungle', 'volcano', 'ruins', 'hell', 'frozen', 'workshop'].map((t) => [t, {
     floor: `/solo/pixel/floor-${t}.png`,
     wall: `/solo/pixel/wall-${t}.png`,
     block: [0, 1].map((i) => `/solo/pixel/crate-${t}-${i}.png`),
@@ -268,6 +268,7 @@ const FILES = {
   pu_bomb: '/solo/pu-bomb.webp',
   pu_fire: '/solo/pu-fire.webp',
   pu_speed: '/solo/pu-speed.webp',
+  pu_kick: '/solo/pixel/pu-kick.png', // só existe em pixel (12/2026): vale pros dois estilos
   chest_closed: '/solo/chest-closed.webp',
   chest_open: '/solo/chest-open.webp',
   door_military_closed: '/solo/door-closed.webp',
@@ -297,6 +298,7 @@ const PIXEL_FILES = {
   pu_bomb: '/solo/pixel/pu-bomb.png',
   pu_fire: '/solo/pixel/pu-fire.png',
   pu_speed: '/solo/pixel/pu-speed.png',
+  pu_kick: '/solo/pixel/pu-kick.png', // botina chutando a bomba (ChatGPT, 09/12)
   door_hull_closed: '/solo/pixel/door-hull-closed.png', // escotilha da fase 2 (desce pro casco antigo)
   door_hull_open: '/solo/pixel/door-hull-open.png',
   door_tavern_closed: '/solo/pixel/door-tavern-closed.png', // alçapão da taverna (fase 1): desce pro porão dos contrabandistas e o navio
@@ -392,7 +394,7 @@ const PIXEL_FILES = {
   enemy_skeleton: '/solo/pixel/skeleton.png',
   enemy_crab: '/solo/pixel/crab.png',
   // MUNDO 2: selva (folhagem / cipó), vulcão (pedregulho / ossada), ruínas (ânfora / entulho)
-  ...Object.fromEntries(['jungle', 'volcano', 'ruins'].flatMap((t) => [
+  ...Object.fromEntries(['jungle', 'volcano', 'ruins', 'hell', 'frozen', 'workshop'].flatMap((t) => [
     [`floor_${t}`, `/solo/pixel/floor-${t}.png`],
     [`wall_${t}`, `/solo/pixel/wall-${t}.png`],
     [`block_${t}_0`, `/solo/pixel/crate-${t}-0.png`],
@@ -406,6 +408,16 @@ const PIXEL_FILES = {
   boss_planck_1: '/solo/pixel/boss-planck-1.png',
   boss_planck_2: '/solo/pixel/boss-planck-2.png',
   boss_planck_3: '/solo/pixel/boss-planck-3.png',
+  // MUNDO 3 (inferno): diabinho, cão do inferno, alma penada, o presente-bomba do Santan
+  enemy_imp: '/solo/pixel/imp.png',
+  enemy_hound: '/solo/pixel/hound.png',
+  enemy_ghost: '/solo/pixel/ghost.png',
+  gift_bomb: '/solo/pixel/gift-bomb.png',
+  // SANTAN (chefe do mundo 3, a versão grande do herói Santan), virado pra DIREITA: 1 andando, 2 saco de presentes
+  // erguido, 3 investida com o tridente
+  boss_santan_1: '/solo/pixel/boss-santan-1.png',
+  boss_santan_2: '/solo/pixel/boss-santan-2.png',
+  boss_santan_3: '/solo/pixel/boss-santan-3.png',
 }
 // enquanto o Pirb pixel só tem a imagem parada, não usa os passos pintados
 const PIXEL_DROPS = STYLE === 'pixel' && !PIXEL_FILES.walk_down_1
@@ -488,6 +500,12 @@ export const bossFrames = () => {
 // as 3 poses do Planck [normal, laser, orbe] (ou null se ainda não carregou / estilo pintado)
 export const planckFrames = () => {
   const list = [1, 2, 3].map((i) => sprite(`boss_planck_${i}`))
+  return list.every(Boolean) ? list : null
+}
+
+// as 3 poses do Santan [andando, presentes, investida] (ou null se ainda não carregou / estilo pintado)
+export const santanFrames = () => {
+  const list = [1, 2, 3].map((i) => sprite(`boss_santan_${i}`))
   return list.every(Boolean) ? list : null
 }
 

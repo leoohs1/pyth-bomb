@@ -14,6 +14,8 @@ import { openChest } from './chest/index.js'
 import { createControls, bindKeyboard } from './engine/input.js'
 import { BOSS } from './engine/boss.js'
 import { PLANCK } from './engine/planck.js'
+import { SANTAN } from './engine/santan.js'
+const BOSS_INFO = { planck: PLANCK, santan: SANTAN }
 import { draw } from './engine/render.js'
 import SoloMap from './SoloMap.jsx'
 import { TouchPad, TouchButtons } from './TouchControls.jsx'
@@ -95,7 +97,7 @@ function hintOf(s) {
   if (c && chestDone(s)) return 'The door is open! Step on it to leave'
   if (s.boss?.alive) return null
   if (s.door.revealed && !doorOpen(s)) return 'Defeat all enemies to open the door'
-  if (!s.door.revealed && enemiesLeft(s) === 0) return 'All enemies down! Find the hidden door under a block'
+  if (!s.door.revealed && enemiesLeft(s) === 0) return 'All enemies down! The door is under the glowing block'
   return null
 }
 
@@ -115,6 +117,12 @@ const DEATH_LINES = {
   rock: ['The volcano had other plans.', 'Watch the shadows.', 'Hit by a falling rock. Look up next time.'],
   laser: ['PLANCK saw right through you.', 'Monocle laser. Very classy. Very deadly.'],
   planck: ['PLANCK was here first. 66 million years first.', 'Stomped by a philosopher.', 'PLANCK says: time is up.'],
+  imp: ['Poked by an imp.', 'The imp was right behind you. Then it was everywhere.'],
+  hound: ['Fetched by a hellhound.', 'Bad dog. Very bad dog.'],
+  ghost: ['A lost soul found you.', 'It walked through the crates. And through you.'],
+  ember: ['Hot coals. Watch your step.', 'The hound left a warm trail.'],
+  vent: ['The floor breathed fire.', 'That vent was glowing for a reason.'],
+  santan: ['Naughty list: confirmed.', 'SANTAN delivered.', 'Coal for you. Forever.'],
   boss: ['CHOP collected.', 'Margin called by a shark.', 'You owed CHOP. The interest was brutal.', 'CHOP says: pay up.'],
   any: ['Rekt.', 'Liquidated.', 'Should have done your own research.', 'Not financial advice.', 'GG. Go again.'],
 }
@@ -150,7 +158,7 @@ function hudOf(s, paused) {
     secs: Math.floor(s.runTime),
     intro: s.status === 'playing' && s.time < INTRO_SECS,
     firstLevel: s.levelIndex === 0,
-    boss: s.boss ? { name: (s.boss.kind === 'planck' ? PLANCK : BOSS).name, hp: Math.max(0, s.boss.hp), max: (s.boss.kind === 'planck' ? PLANCK : BOSS).hp } : null,
+    boss: s.boss ? { name: (BOSS_INFO[s.boss.kind] ?? BOSS).name, hp: Math.max(0, s.boss.hp), max: (BOSS_INFO[s.boss.kind] ?? BOSS).hp } : null,
     loot: s.loot,
     hint: hintOf(s),
     chest: s.chest && !s.chest.dismissed && s.chest.state !== 'closed'
@@ -168,7 +176,7 @@ export default function SoloGame() {
   const [hud, setHud] = useState(null)
   const [mapOpen, setMapOpen] = useState(mapOn) // o mapa de antes da corrida está na tela?
   // ROLETA de Natal (src/raffle): quem zera as 3 fases numa corrida, logado, entra no sorteio
-  const raffle = useRaffle(WORLD === 1 ? 'solo' : 'solo-w2') // o mundo 2 (teste) não tem roleta: o servidor responde "sem evento"
+  const raffle = useRaffle(WORLD === 1 ? 'solo' : `solo-w${WORLD}`) // mundos 2 e 3 (teste) não têm roleta: o servidor responde "sem evento"
   const raffleRef = useRef(raffle)
   raffleRef.current = raffle
 
@@ -189,7 +197,8 @@ export default function SoloGame() {
   // Cada fase pode ter a própria música (levels.js `music`); sem isso, toca a padrão do Solo.
   const [ownMusic, setOwnMusic] = useState(false)
   const levelNo = hud?.level ?? START_LEVEL + 1
-  const track = hud?.status === 'won' ? '/music/solo-victory.mp3' : LEVELS[levelNo - 1]?.music ?? '/music/solo.mp3' // a tela final da vitória tem música própria
+  const silent = LEVELS[levelNo - 1]?.music === null // fase sem música (mundo 2 por enquanto): só os efeitos, nem a da vitória
+  const track = silent ? null : hud?.status === 'won' ? '/music/solo-victory.mp3' : LEVELS[levelNo - 1]?.music ?? '/music/solo.mp3' // a tela final da vitória tem música própria
   useEffect(() => {
     setSoundTheme('solo')
     setMusicStartFade(120) // a música entra quase na hora: não engole a abertura (batidas do começo)
@@ -197,6 +206,7 @@ export default function SoloGame() {
   }, [])
   useEffect(() => {
     let on = true
+    if (!track) { setOwnMusic(false); return } // sem faixa: fica em silêncio (setMusicSilenced logo abaixo)
     setMusicTrack(track).then((ok) => { if (on) setOwnMusic(ok) })
     return () => { on = false }
   }, [track])
@@ -399,7 +409,7 @@ export default function SoloGame() {
           {(hud?.shield || hud?.kick || hud?.detonator) && (
             <span className="solo-hud-items">
               {hud.shield && <b className="solo-bump" title="Shield: blocks 1 hit">🛡️</b>}
-              {hud.kick && <b className="solo-bump" title="Kick: walk into a bomb to kick it">🦵</b>}
+              {hud.kick && <b className="solo-bump" title="Kick: walk into a bomb to kick it"><img className="solo-hud-ico" src="/solo/pixel/pu-kick.png" alt="Kick" /></b>}
               {hud.detonator && <b className="solo-bump" title="Detonator: press E to blow up your bomb">🧨</b>}
             </span>
           )}
@@ -414,7 +424,7 @@ export default function SoloGame() {
 
       {hud?.boss && (
         <div className="solo-boss" title={`${hud.boss.name}: ${hud.boss.hp}/${hud.boss.max}`}>
-          <span>{hud.boss.name === 'PLANCK' ? '🦖' : '🦈'} {hud.boss.name}</span>
+          <span>{{ PLANCK: '🦖', SANTAN: '😈' }[hud.boss.name] ?? '🦈'} {hud.boss.name}</span>
           <div className="solo-boss-bar">
             <div style={{ width: `${(hud.boss.hp / hud.boss.max) * 100}%` }} />
           </div>

@@ -46,6 +46,7 @@ export const SOLO_SOUNDS = [
   'solo_chop_intro',  // o CHOP salta do buraco (splash + risada grave)
   'solo_chop_frenzy', // o CHOP vai investir (rosnado crescendo)
   'solo_chop_crash',  // o CHOP bate na parede ou numa caixa (pancada e tontura)
+  'solo_rock_hit',    // mundo 2: pedra de lava caindo (a pancada do CHOP, sem a tontura)
   'solo_trike_stomp', // mundo 2: o tricerátops bate o pé antes da investida
   'solo_trike_charge',// mundo 2: o tricerátops dispara
   'solo_raptor_screech', // mundo 2: o raptor grita e chama o bando
@@ -305,6 +306,11 @@ Object.assign(SYNTH, {
     swish({ type: 'lowpass', f0: 2200, f1: 90, q: 0.7, dur: 0.32, gain: 0.45 })
     swish({ type: 'highpass', f0: 3200, f1: 1600, dur: 0.1, gain: 0.25 }) // madeira estalando
     chip([740, 520, 740, 520, 620], { type: 'triangle', step: 0.09, dur: 0.1, gain: 0.09, at: 0.32 }) // tontura
+  },
+  solo_rock_hit: () => {
+    tone({ type: 'triangle', f0: 130, f1: 32, dur: 0.38, gain: 0.55 })
+    swish({ type: 'lowpass', f0: 2200, f1: 90, q: 0.7, dur: 0.32, gain: 0.45 })
+    swish({ type: 'highpass', f0: 3200, f1: 1600, dur: 0.1, gain: 0.25 })
   },
   solo_chop_hurt: () => {
     tone({ type: 'sawtooth', f0: 165, f1: 70, dur: 0.28, gain: 0.26 })

@@ -1,11 +1,12 @@
 // Desenha o estado do jogo num <canvas>, por enquanto só com formas simples (sem arte).
 // Tudo é desenhado em "casas": 1 unidade = 1 casa da grade; a escala vem de fora.
 import { FLOOR, WALL, BLOCK, FLAME_TIME, BURN_TIME, FUSE_TIME, ITEM_LIFE, ITEM_BLINK } from './constants.js'
-import { doorOpen, chestNear } from './game.js'
+import { doorOpen, chestNear, enemiesLeft } from './game.js'
 import { BOSS } from './boss.js'
 import { PLANCK } from './planck.js'
 import { ROCK, VINE } from './hazards.js'
 import { EGG } from './enemies.js'
+import { HELL_ENEMIES, drawHellEnemy, drawIce, drawEmbers, drawVentFloor, drawVentFire, drawGift, drawFlyingGifts, drawFurnace, drawSantan } from './render-hell.js'
 import { hullWallOf, borderWallOf } from './wallmix.js'
 import { SOLO_XMAS, drawXmasDecor, drawHeroHat } from './xmasDecor.js' // Natal: pisca-pisca, guirlandas e gorro (só desenho)
 import { sprite, tileSprite, tinted, hueShifted, floorTile, wallVariants, leakFrames, bossFrames, planckFrames, holeFrames, warnFrames, jetFrames, walkFrames, playerCanFlip, isPixel, PX_TILE, RIGS } from './sprites.js'
@@ -359,6 +360,9 @@ export function draw(ctx, s, tilePx, dpr) {
   for (const c of s.cracks ?? []) drawCrack(ctx, c, level, scale)
   for (const p of s.puddles ?? []) drawPuddle(ctx, p, s.time, scale)
   if (s.tar) drawTar(ctx, s)
+  if (s.ice) drawIce(ctx, s)
+  drawVentFloor(ctx, s)
+  drawEmbers(ctx, s)
   for (const g of s.regrow ?? []) if (g.t < VINE.sprout) drawSprout(ctx, g, s.time)
 
   // vinheta: escurece de leve os cantos, puxando o olho pro meio da arena
@@ -374,6 +378,7 @@ export function draw(ctx, s, tilePx, dpr) {
 
   if (s.boss) drawFrenzyLane(ctx, s.boss, s.time)
   if (s.boss?.kind === 'planck') drawPortal(ctx, s)
+  if (s.boss?.kind === 'santan') drawFurnace(ctx, s)
   drawJetWarnings(ctx, s)
   drawRockShadows(ctx, s)
   if (s.door.revealed) drawDoor(ctx, s.door, doorOpen(s), s.time, s.doorSet ?? s.tileset)
@@ -381,14 +386,20 @@ export function draw(ctx, s, tilePx, dpr) {
   if (s.chest) drawChest(ctx, s.chest, s.time, chestNear(s))
   for (const b of s.bombs) {
     const v = b.slide ? { ...b, x: b.x + b.slide.dx * b.slide.p, y: b.y + b.slide.dy * b.slide.p } : b
-    drawBomb(ctx, v, s.time)
+    if (b.gift) drawGift(ctx, v, s.time) // presente-bomba do Santan
+    else drawBomb(ctx, v, s.time)
   }
   for (const e of s.enemies) drawEnemy(ctx, e, s.time)
-  if (s.boss) (s.boss.kind === 'planck' ? drawPlanck : drawWhale)(ctx, s.boss, s.time)
+  if (s.boss) ({ planck: drawPlanck, santan: drawSantan }[s.boss.kind] ?? drawWhale)(ctx, s.boss, s.time)
   for (const f of s.flames) drawFlame(ctx, f)
   drawPlayer(ctx, s.player, s.time)
   drawJets(ctx, s)
   drawRocks(ctx, s)
+  drawVentFire(ctx, s)
+  drawFlyingGifts(ctx, s)
+  // todos os bichos mortos e a porta ainda escondida: marca o bloco onde ela está (os cipós crescem de volta e
+  // ficar explodindo tudo atrás dela cansava)
+  if (!s.door.revealed && !s.boss && s.door.x >= 0 && enemiesLeft(s) === 0) drawDoorHint(ctx, s.door, s.time)
   if (s.boss?.kind === 'planck') drawLaser(ctx, s.boss, s.time)
   if (s.timeStop > 0) drawTimeStop(ctx, s)
   drawParticles(ctx, level.cols, level.rows)
@@ -760,6 +771,33 @@ function drawDoor(ctx, d, open, time, tileset) {
   }
 }
 
+// Marca da porta escondida: moldura dourada piscando em volta do bloco, luz por baixo e uma seta pulando em cima
+function drawDoorHint(ctx, d, time) {
+  const { x, y } = d
+  const pulse = 0.5 + 0.5 * Math.sin(time * 6)
+  ctx.save()
+  const g = ctx.createRadialGradient(x + 0.5, y + 0.5, 0.1, x + 0.5, y + 0.5, 1.1)
+  g.addColorStop(0, `rgba(255, 215, 110, ${0.28 + 0.18 * pulse})`)
+  g.addColorStop(1, 'rgba(255, 215, 110, 0)')
+  ctx.fillStyle = g
+  ctx.fillRect(x - 0.6, y - 0.6, 2.2, 2.2)
+  ctx.strokeStyle = `rgba(255, 224, 120, ${0.55 + 0.45 * pulse})`
+  ctx.lineWidth = 0.07
+  ctx.setLineDash([0.16, 0.1])
+  ctx.lineDashOffset = -time * 0.6
+  ctx.strokeRect(x + 0.04, y + 0.04, 0.92, 0.92)
+  ctx.setLineDash([])
+  // seta: quadradinhos (cara de pixel), quica em cima do bloco
+  const by = y - 0.62 + Math.abs(Math.sin(time * 4)) * -0.22
+  const px = 0.09
+  const rows = [[-2, 2], [-2, 2], [-4, 4], [-3, 3], [-2, 2], [-1, 1], [0, 0]]
+  ctx.fillStyle = '#2a1d05'
+  rows.forEach(([a, b], i) => ctx.fillRect(x + 0.5 + (a - 0.5) * px - px * 0.5, by + i * px - px * 0.5, (b - a + 1) * px + px, px * 2))
+  ctx.fillStyle = '#ffd86b'
+  rows.forEach(([a, b], i) => ctx.fillRect(x + 0.5 + (a - 0.5) * px, by + i * px, (b - a + 1) * px, px))
+  ctx.restore()
+}
+
 // Porta com arte: fechada ou aberta (aberta, a luz de dentro pulsa e brilha no chão)
 function drawDoorSprite(ctx, d, open, time, img, glow = '255, 210, 120') {
   const [w, h] = sizeByW(img, 1.0)
@@ -952,7 +990,7 @@ function drawPowerupBox(ctx, pu, time, lift) {
 // Inimigo com arte: marchinha (pulinho duro + balanço), espelha quando anda pra esquerda,
 // e ao morrer pisca branco, achata e some.
 const ENEMY_H = { marine: 1.15, sarge: 1.25 } // o sargento é maior
-const DINOS = new Set(['raptor', 'trike'])
+const DINOS = new Set(['raptor', 'trike', 'hound']) // arte virada pra direita que lembra o último lado (o cão do inferno também)
 const DIR_V = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
 // a arte dos dinos olha pra DIREITA; pra cima/baixo continua olhando pro último lado
 const dinoFace = (e) => (e.face = e.dir === 'left' ? -1 : e.dir === 'right' ? 1 : (e.face ?? 1))
@@ -1043,7 +1081,8 @@ function drawEnemySprite(ctx, e, time, img) {
   ctx.rotate(tilt + lean * flip + sway)
   ctx.scale(flip * (1 + dying * 0.3) * breathe / Math.sqrt(stomp), (1 - dying * 0.7) * stomp * (e.screamT > 0 ? 1.06 : 1))
   const blink = Math.sin(time * 40) > 0 ? 1 : 0.35
-  ctx.globalAlpha = dying ? (1 - dying) * blink : e.hurtT > 0 ? blink : 1
+  ctx.globalAlpha = (dying ? (1 - dying) * blink : e.hurtT > 0 ? blink : 1) * (e.type === 'ghost' ? 0.8 : 1) // a alma penada é meio transparente
+  if (e.appearT > 0) ctx.scale(1 - e.appearT / 0.45, 1 - e.appearT / 0.45) // diabinho reaparecendo: cresce da fumaça
   ctx.imageSmoothingQuality = 'high'
   if (rig) drawRigged(ctx, img, rig, e, w, h)
   else blit(ctx, img, -w / 2, -h, w, h)
@@ -1085,6 +1124,7 @@ function drawEnemySprite(ctx, e, time, img) {
 function drawEnemy(ctx, e, time) {
   if (!e.alive && e.deathT > 0.6) return
   const art = sprite(`enemy_${e.type}`)
+  if (!art && HELL_ENEMIES.has(e.type)) return drawHellEnemy(ctx, e, time) // mundo 3 sem a arte (estilo pintado): desenho em código
   if (art && e.type === 'egg') return drawEggSprite(ctx, e, time, art)
   if (art) return drawEnemySprite(ctx, e, time, art)
   const dying = e.alive ? 0 : e.deathT / 0.6
