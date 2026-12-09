@@ -269,6 +269,8 @@ const FILES = {
   pu_fire: '/solo/pu-fire.webp',
   pu_speed: '/solo/pu-speed.webp',
   pu_kick: '/solo/pixel/pu-kick.png', // só existe em pixel (12/2026): vale pros dois estilos
+  pu_shield: '/solo/pixel/pu-shield.png',
+  pu_detonator: '/solo/pixel/pu-detonator.png',
   chest_closed: '/solo/chest-closed.webp',
   chest_open: '/solo/chest-open.webp',
   door_military_closed: '/solo/door-closed.webp',
@@ -299,6 +301,8 @@ const PIXEL_FILES = {
   pu_fire: '/solo/pixel/pu-fire.png',
   pu_speed: '/solo/pixel/pu-speed.png',
   pu_kick: '/solo/pixel/pu-kick.png', // botina chutando a bomba (ChatGPT, 09/12)
+  pu_shield: '/solo/pixel/pu-shield.png', // escudo (ChatGPT, 09/12)
+  pu_detonator: '/solo/pixel/pu-detonator.png', // controle com botão vermelho (ChatGPT, 09/12)
   door_hull_closed: '/solo/pixel/door-hull-closed.png', // escotilha da fase 2 (desce pro casco antigo)
   door_hull_open: '/solo/pixel/door-hull-open.png',
   door_tavern_closed: '/solo/pixel/door-tavern-closed.png', // alçapão da taverna (fase 1): desce pro porão dos contrabandistas e o navio

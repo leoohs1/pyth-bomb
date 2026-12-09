@@ -408,9 +408,9 @@ export default function SoloGame() {
           <span title="Speed boosts">👟 <Bump v={hud?.boots ?? 0} />{hud?.bootsMax && <Max />}</span>
           {(hud?.shield || hud?.kick || hud?.detonator) && (
             <span className="solo-hud-items">
-              {hud.shield && <b className="solo-bump" title="Shield: blocks 1 hit">🛡️</b>}
+              {hud.shield && <b className="solo-bump" title="Shield: blocks 1 hit"><img className="solo-hud-ico" src="/solo/pixel/pu-shield.png" alt="Shield" /></b>}
               {hud.kick && <b className="solo-bump" title="Kick: walk into a bomb to kick it"><img className="solo-hud-ico" src="/solo/pixel/pu-kick.png" alt="Kick" /></b>}
-              {hud.detonator && <b className="solo-bump" title="Detonator: press E to blow up your bomb">🧨</b>}
+              {hud.detonator && <b className="solo-bump" title="Detonator: press E to blow up your bomb"><img className="solo-hud-ico" src="/solo/pixel/pu-detonator.png" alt="Detonator" /></b>}
             </span>
           )}
           <span title="Time">⏱ {time}</span>

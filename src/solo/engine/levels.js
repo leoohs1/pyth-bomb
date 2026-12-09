@@ -63,9 +63,9 @@ const WORLD3 = [
 ]
 
 // QUAL MUNDO esta corrida joga: /solo?world=2 abre o mundo dos dinossauros, ?world=3 o inferno (teste); sem isso, o mundo 1.
-// O mundo 3 fica travado só no localhost até a Halls mandar liberar (WORLD3_OPEN).
-// TRAVADO: o mundo 2 só abre no servidor de teste (localhost) até o lançamento na semana de 14/12.
-// No site (pythbomb.com) o ?world=2 é ignorado e cai no mundo 1. Pra liberar, troque WORLD2_OPEN pra true.
+// TRAVADOS no site: fora do localhost o ?world=2 / ?world=3 é ignorado e cai no mundo 1.
+// Ordem de lançamento (Halls, 09/12): o INFERNO (mundo 3, chefe Santan, clima de Natal) sai primeiro, na semana de 14/12;
+// os DINOS (mundo 2) ficam pra depois do Natal. Pra liberar um mundo, troque o WORLDx_OPEN dele pra true (só quando a Halls mandar).
 const WORLD2_OPEN = false
 const WORLD3_OPEN = false
 const DEV = import.meta.env?.DEV ?? true // fora do Vite (simulação em node) conta como teste
