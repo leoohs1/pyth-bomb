@@ -7,7 +7,7 @@ import { doorOpen } from './engine/game.js'
 
 const STATUS_SOUND = { dead: 'solo_dead', gameover: 'solo_gameover', cleared: 'solo_clear', won: 'solo_win' }
 const DELAY = { solo_gameover: 0.75 } // a risada entra depois do dano (igual ao Classic: senão um abafa o outro)
-const MIN_GAP = { solo_bomb: 0.06, solo_kick: 0.1, solo_jet: 0.25, solo_boom: 0.09, solo_hit: 0.08, solo_enemy_die: 0.08, solo_pickup: 0.08 } // segundos entre repetições
+const MIN_GAP = { solo_bomb: 0.06, solo_kick: 0.1, solo_jet: 0.25, solo_vent: 0.4, solo_boom: 0.09, solo_hit: 0.08, solo_enemy_die: 0.08, solo_pickup: 0.08 } // segundos entre repetições
 
 export function createSoloSfx() {
   let game = null // jogo que estou acompanhando (se trocar, recomeço sem tocar nada)
@@ -56,7 +56,7 @@ export function createSoloSfx() {
       else if (ev.type === 'raptorScream') say('solo_raptor_screech', now)
       else if (ev.type === 'eggStrike') say('solo_enemy_die', now)
       else if (ev.type === 'impPoof' && !ev.arrive) say('solo_kick', now) // mundo 3: diabinho sumindo na fumaça
-      else if (ev.type === 'ventBurst') say('solo_jet', now) // respiro de fogo
+      else if (ev.type === 'ventBurst') say('solo_vent', now) // respiro de fogo (som próprio, mais baixo)
       else if (ev.type === 'giftWind') say('solo_roar', now) // Santan: HO HO HO
       else if (ev.type === 'giftLand') say('solo_bomb', now)
       else if (ev.type === 'bossCrash') say('solo_chop_crash', now)

@@ -198,14 +198,13 @@ export const PX_TILE = 48
 const STYLE_KEY = 'solo-art-style'
 export const STYLE = (() => {
   try {
-    const q = new URLSearchParams(window.location.search).get('style')
-    if (q === 'pixel' || q === 'painted') { localStorage.setItem(STYLE_KEY, q); return q }
-    return localStorage.getItem(STYLE_KEY) === 'painted' ? 'painted' : 'pixel'
+    // Painted saiu do jogo (Halls, 10/12): sempre pixel. Só o link ?style=painted ainda mostra o antigo (pra comparar),
+    // e não fica guardado. Quem tinha escolhido Painted antes volta pro pixel.
+    if (new URLSearchParams(window.location.search).get('style') === 'painted') return 'painted'
+    localStorage.removeItem(STYLE_KEY)
+    return 'pixel'
   } catch { return 'pixel' }
 })()
-export function setStyle(style) {
-  try { localStorage.setItem(STYLE_KEY, style) } catch { /* sem localStorage: só nesta visita */ }
-}
 
 // quem o jogador controla: o herói escolhido no botão do mapa (fica guardado no navegador); sem escolha, o Pirb.
 // /solo?hero=derrpu também escolhe (e guarda) esse herói.

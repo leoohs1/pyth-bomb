@@ -20,7 +20,7 @@ import { draw } from './engine/render.js'
 import SoloMap from './SoloMap.jsx'
 import { TouchPad, TouchButtons } from './TouchControls.jsx'
 import { LAUNCHED, BETA_KEY } from '../PlayGate.jsx'
-import { loadSprites, STYLE, setStyle, PX_TILE } from './engine/sprites.js'
+import { loadSprites, STYLE, PX_TILE } from './engine/sprites.js'
 import * as FX from './engine/fx.js'
 import { useRaffle } from '../raffle/raffle.js'
 import RaffleBox from '../raffle/RaffleBox.jsx'
@@ -386,16 +386,6 @@ export default function SoloGame() {
         <div className="solo-title">
           <a className="solo-back" href="/play">← Back</a>
           <h1>{WORLD_TEXT.title} <span className="solo-tag">prototype</span></h1>
-          <button type="button" className="solo-style" title="Switch art style"
-            onClick={() => {
-              setStyle(STYLE === 'pixel' ? 'painted' : 'pixel')
-              const u = new URL(window.location.href)
-              u.searchParams.delete('style') // senão o link força o estilo antigo de novo
-              window.location.href = u.toString()
-            }}>
-            <span className={STYLE === 'painted' ? 'is-on' : ''}>Painted</span>
-            <span className={STYLE === 'pixel' ? 'is-on' : ''}>Pixel</span>
-          </button>
         </div>
         <div className="solo-hud">
           <span title="Lives">❤️ <Bump v={hud?.lives ?? 3} /></span>

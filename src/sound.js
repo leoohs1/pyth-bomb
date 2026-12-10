@@ -54,6 +54,7 @@ export const SOLO_SOUNDS = [
   'solo_chop_die',    // o CHOP cai (gemido longo e splash)
   'solo_splash',      // o CHOP mergulha no buraco (splash grande)
   'solo_jet',         // um jato d'água estoura no chão
+  'solo_vent',        // mundo 3: poça de lava (respiro de fogo) estourando — o jato, bem mais baixo (Halls, 10/12)
   'solo_sail',        // "Set sail" no mapa: sino de navio, vela enchendo e água
   'solo_door',        // a porta abriu
   'solo_chest_open',  // clicou no baú: tensão enquanto abre (espera o resultado)
@@ -326,6 +327,10 @@ Object.assign(SYNTH, {
     swish({ type: 'lowpass', f0: 3600, f1: 260, q: 0.7, dur: 0.9, gain: 0.55 })
     swish({ type: 'highpass', f0: 6000, f1: 2400, dur: 0.5, gain: 0.14 })
     tone({ type: 'sine', f0: 210, f1: 70, dur: 0.5, gain: 0.22, at: 0.1 })
+  },
+  solo_vent: () => {
+    swish({ type: 'bandpass', f0: 400, f1: 2000, q: 1.1, dur: 0.34, gain: 0.13 })
+    tone({ type: 'sine', f0: 150, f1: 70, dur: 0.24, gain: 0.08 })
   },
   solo_jet: () => {
     swish({ type: 'bandpass', f0: 500, f1: 2800, q: 1.1, dur: 0.38, gain: 0.35 })
