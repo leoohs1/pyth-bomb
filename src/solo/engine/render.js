@@ -990,7 +990,7 @@ function drawPowerupBox(ctx, pu, time, lift) {
 // Inimigo com arte: marchinha (pulinho duro + balanço), espelha quando anda pra esquerda,
 // e ao morrer pisca branco, achata e some.
 const ENEMY_H = { marine: 1.15, sarge: 1.25 } // o sargento é maior
-const DINOS = new Set(['raptor', 'trike', 'hound']) // arte virada pra direita que lembra o último lado (o cão do inferno também)
+const DINOS = new Set(['raptor', 'trike', 'hound', 'taz']) // arte virada pra direita que lembra o último lado (o cão do inferno também)
 const DIR_V = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
 // a arte dos dinos olha pra DIREITA; pra cima/baixo continua olhando pro último lado
 const dinoFace = (e) => (e.face = e.dir === 'left' ? -1 : e.dir === 'right' ? 1 : (e.face ?? 1))
@@ -1017,10 +1017,12 @@ function drawEggSprite(ctx, e, time, img) {
 // desenha o inimigo em partes, cada uma no quadro certo da caminhada (só deslocamentos de pixel inteiro)
 function drawRigged(ctx, img, rig, e, w, h) {
   if (e.bombT != null) return drawLoneHead(ctx, img, e, w, h)
-  const moving = e.alive && (e.x !== e.tx || e.y !== e.ty)
+  // a alma penada flutua o tempo todo; o tricerátops investindo corre com as patas bem mais rápidas
+  const moving = e.alive && (rig.float || e.x !== e.tx || e.y !== e.ty)
   const n = rig.parts[0].off.length
-  const f = moving ? Math.floor(e.walkT * rig.fps) % n : rig.idle
-  const dirx = e.dir === 'right' ? 1 : e.dir === 'left' ? -1 : 0
+  const f = moving ? Math.floor(e.walkT * rig.fps * (e.mode === 'charge' ? 2.2 : 1)) % n : rig.idle
+  // arte de lado (side): o desenho já foi espelhado pro lado em que anda, então "pra frente" é sempre +1
+  const dirx = rig.side ? 1 : e.dir === 'right' ? 1 : e.dir === 'left' ? -1 : 0
   const smooth = ctx.imageSmoothingEnabled
   ctx.imageSmoothingEnabled = false
   for (const { src: [sx, sy, sw, sh], off } of rig.parts) {
@@ -1048,14 +1050,16 @@ function drawEnemySprite(ctx, e, time, img) {
   const heavy = e.type === 'sarge' // o sargento anda pesado: passo lento, pisa forte e "respira"
   // inimigo com "rig" (esqueleto, caranguejo): anda com partes de pixel (sprites.js RIGS), sem girar, esticar
   // nem espelhar; sempre de frente (o caranguejo anda de LADO como caranguejo de verdade)
-  const rig = isPixel(img) ? RIGS[e.type] : null
+  const rig = isPixel(img) && !(e.type === 'taz' && e.mode) ? RIGS[e.type] : null // (o snow devil girando/tonto usa outra arte)
   const phase = e.walkT * (heavy ? (e.angry ? 9 : 6) : (e.angry ? 13 : 9))
   const k = Math.abs(Math.sin(phase))
   const hop = e.alive && !rig ? k * (heavy ? 0.04 : 0.06) : 0
   const tilt = e.alive && !rig ? Math.sin(phase) * (heavy ? 0.09 : 0.06) : 0
-  const breathe = heavy && e.alive ? 1 + Math.sin(e.walkT * 2.5) * 0.04 : 1
-  const stomp = heavy && e.alive ? 0.92 + k * 0.08 : 1 // amassa ao pisar
-  const flip = rig ? 1 : DINOS.has(e.type) ? dinoFace(e) : e.dir === 'left' ? -1 : 1
+  const breathe = heavy && e.alive && !rig ? 1 + Math.sin(e.walkT * 2.5) * 0.04 : 1
+  const stomp = heavy && e.alive && !rig ? 0.92 + k * 0.08 : 1 // amassa ao pisar
+  const spinning = e.type === 'taz' && e.alive && (e.mode === 'wind' || e.mode === 'charge')
+  // snow devil girando: espelha rápido pra lá e pra cá (parece um tornado)
+  const flip = spinning ? (Math.sin(time * 45) > 0 ? 1 : -1) : rig && !rig.side ? 1 : DINOS.has(e.type) ? dinoFace(e) : e.dir === 'left' ? -1 : 1
   // mundo 2: tricerátops batendo o pé (treme, chifres pra baixo), investindo (inclinado, com rastro) e tonto (balança);
   // raptor gritando (empina a cabeça)
   const tremble = e.alive && e.mode === 'wind' ? Math.sin(time * 70) * 0.035 : 0
@@ -1089,7 +1093,7 @@ function drawEnemySprite(ctx, e, time, img) {
   ctx.restore()
 
   // tonto (tricerátops depois de bater): estrelinhas girando em cima da cabeça
-  if (e.alive && e.mode === 'stun') {
+  if (e.alive && e.mode === 'stun' && e.type !== 'taz') { // (o snow devil tonto já tem as espirais na arte)
     for (let i = 0; i < 3; i++) {
       const a = time * 6 + (i * Math.PI * 2) / 3
       const sx = e.x + 0.5 + Math.cos(a) * 0.32, sy = feetY - h - 0.08 + Math.sin(a) * 0.09
@@ -1123,7 +1127,9 @@ function drawEnemySprite(ctx, e, time, img) {
 
 function drawEnemy(ctx, e, time) {
   if (!e.alive && e.deathT > 0.6) return
-  const art = sprite(`enemy_${e.type}`)
+  const art = e.type === 'taz' && e.alive && e.mode // snow devil: arte de tornado girando e de tonto
+    ? sprite(e.mode === 'stun' ? 'taz_dizzy' : 'taz_spin') ?? sprite('enemy_taz')
+    : sprite(`enemy_${e.type}`)
   if (!art && HELL_ENEMIES.has(e.type)) return drawHellEnemy(ctx, e, time) // mundo 3 sem a arte (estilo pintado): desenho em código
   if (art && e.type === 'egg') return drawEggSprite(ctx, e, time, art)
   if (art) return drawEnemySprite(ctx, e, time, art)

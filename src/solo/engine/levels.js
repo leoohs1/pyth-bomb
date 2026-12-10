@@ -58,7 +58,7 @@ const WORLD2 = [
 // 'Frozen Nightmare' (TrenoX8), 'A Battle Worthy Of Christmas' (Potapapel); no volume das outras (~-25 LUFS).
 const WORLD3 = [
   { name: 'Brimstone Gate', tagline: 'Wrong portal. Things are heating up', music: '/music/solo-hell.mp3', tileset: 'hell', vents: { count: 6, idle: [3.2, 5.5] }, enemies: { imp: 3, hound: 2 }, powerups: ['bomb', 'fire', 'bomb', 'fire', 'speed'], bonus: { count: 2, pool: ['bomb', 'fire', 'speed', 'shield'] }, blockChance: 0.55 },
-  { name: 'Frozen Pit', tagline: 'The deepest ring of hell is ice cold', music: '/music/solo-frozen.mp3', arrival: 'down the burning stairs, into the frozen pit', tileset: 'frozen', ice: 6, enemies: { ghost: 3, imp: 3 }, powerups: ['bomb', 'fire', 'kick'], bonus: { count: 3, pool: ['bomb', 'fire', 'speed', 'speed', 'shield'] }, blockChance: 0.5 },
+  { name: 'Frozen Pit', tagline: 'The deepest ring of hell is ice cold', music: '/music/solo-frozen.mp3', arrival: 'down the burning stairs, into the frozen pit', tileset: 'frozen', ice: 6, enemies: { ghost: 3, taz: 3 }, powerups: ['bomb', 'fire', 'kick'], bonus: { count: 3, pool: ['bomb', 'fire', 'speed', 'speed', 'shield'] }, blockChance: 0.5 },
   { name: "Santan's Workshop", tagline: "SANTAN made a list. You're on it", music: '/music/solo-santan.mp3', arrival: 'past the frozen gate, into the burning workshop', tileset: 'workshop', boss: 'santan', enemies: {}, powerups: ['bomb', 'bomb', 'fire', 'fire', 'speed'] },
 ]
 

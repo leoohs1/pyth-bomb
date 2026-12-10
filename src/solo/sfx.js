@@ -53,6 +53,9 @@ export function createSoloSfx() {
       else if (ev.type === 'trikeStomp') say('solo_trike_stomp', now) // tricerátops bate o pé (vai investir)
       else if (ev.type === 'trikeCharge') say('solo_trike_charge', now)
       else if (ev.type === 'trikeCrash') say('solo_chop_crash', now) // bateu: pancada e tontura
+      else if (ev.type === 'tazWind') say('solo_trike_stomp', now) // snow devil começando a girar
+      else if (ev.type === 'tazGo') say('solo_jet', now) // vira tornado
+      else if (ev.type === 'tazBump') say(ev.last ? 'solo_chop_crash' : 'solo_kick', now) // ricochete / bateu de vez
       else if (ev.type === 'raptorScream') say('solo_raptor_screech', now)
       else if (ev.type === 'eggStrike') say('solo_enemy_die', now)
       else if (ev.type === 'impPoof' && !ev.arrive) say('solo_kick', now) // mundo 3: diabinho sumindo na fumaça

@@ -196,6 +196,16 @@ export function consumeEvents(s) {
       add({ kind: 'burst', x: cx, y: cy, life: 0.1 })
       for (let i = 0; i < 5; i++) add({ kind: 'dust', x: cx + rand(-0.3, 0.3), y: cy + rand(-0.1, 0.3), life: rand(0.4, 0.7), size: rand(0.16, 0.26) })
       add({ kind: 'text', text: 'BONK!', x: cx, y: cy - 0.9, vy: -0.4, life: 0.9, color: '#fff3c4' })
+    } else if (ev.type === 'tazWind') {
+      // snow devil começa a girar: neve levantando em volta e o aviso
+      for (let i = 0; i < 7; i++) add({ kind: 'steam', x: cx + rand(-0.4, 0.4), y: cy + rand(0.1, 0.4), life: rand(0.35, 0.6), size: rand(0.1, 0.18) })
+      add({ kind: 'text', text: 'SPIN!', x: cx, y: cy - 1, vy: -0.4, life: 0.9, color: '#9fe3ff' })
+    } else if (ev.type === 'tazGo') {
+      add({ kind: 'ring', x: cx, y: cy + 0.2, life: 0.35, color: '170, 230, 255', big: true })
+    } else if (ev.type === 'tazBump') {
+      add({ kind: 'ring', x: cx, y: cy, life: 0.35, color: '200, 240, 255', big: !!ev.last })
+      for (let i = 0; i < 5; i++) add({ kind: 'steam', x: cx + rand(-0.3, 0.3), y: cy + rand(-0.1, 0.3), life: rand(0.35, 0.6), size: rand(0.12, 0.22) })
+      if (ev.last) add({ kind: 'text', text: 'DIZZY!', x: cx, y: cy - 0.9, vy: -0.4, life: 0.9, color: '#cfefff' })
     } else if (ev.type === 'raptorScream') {
       // o grito: ondas saindo da cabeça e o aviso (diz quantos ouviram)
       for (let i = 0; i < 3; i++) add({ kind: 'ring', x: cx, y: cy - 0.4, life: 0.4 + i * 0.2, color: '255, 90, 70', big: true })

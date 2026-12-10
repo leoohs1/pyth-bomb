@@ -268,6 +268,7 @@ const FILES = {
   pu_fire: '/solo/pu-fire.webp',
   pu_speed: '/solo/pu-speed.webp',
   pu_kick: '/solo/pixel/pu-kick.png', // só existe em pixel (12/2026): vale pros dois estilos
+  enemy_taz: '/solo/pixel/taz.png', taz_spin: '/solo/pixel/taz-spin.png', taz_dizzy: '/solo/pixel/taz-dizzy.png', // snow devil: só existe em pixel
   pu_shield: '/solo/pixel/pu-shield.png',
   pu_detonator: '/solo/pixel/pu-detonator.png',
   chest_closed: '/solo/chest-closed.webp',
@@ -414,6 +415,10 @@ const PIXEL_FILES = {
   // MUNDO 3 (inferno): diabinho, cão do inferno, alma penada, o presente-bomba do Santan
   enemy_imp: '/solo/pixel/imp.png',
   enemy_hound: '/solo/pixel/hound.png',
+  // SNOW DEVIL (Frozen Pit), virado pra DIREITA: andando, girando (tornado) e tonto
+  enemy_taz: '/solo/pixel/taz.png',
+  taz_spin: '/solo/pixel/taz-spin.png',
+  taz_dizzy: '/solo/pixel/taz-dizzy.png',
   enemy_ghost: '/solo/pixel/ghost.png',
   gift_bomb: '/solo/pixel/gift-bomb.png',
   // SANTAN (chefe do mundo 3, a versão grande do herói Santan), virado pra DIREITA: 1 andando, 2 saco de presentes
@@ -669,6 +674,87 @@ export const RIGS = {
       { src: [0, 28, 14, 4], off: [[1, -1], [0, 0], [0, 0], [0, 0]] },
       { src: [14, 28, 16, 4], off: [[0, 0], [0, 0], [1, -1], [0, 0]] },
       { src: [30, 28, 14, 4], off: [[1, -1], [0, 0], [0, 0], [0, 0]] },
+    ],
+  },
+  // ---- (Halls, 10/12: os outros bichos pulavam e balançavam a imagem inteira, parecendo papel) ----
+  // QUATRO PATAS, de lado (side: a arte olha pra direita e espelha pro lado em que anda): as patas andam em
+  // diagonal — traseira de trás + dianteira da frente juntas, depois as outras duas; o corpo desce 1 pixel no meio do passo
+  // snow devil 51x30 (patas: traseiras x0-27, dianteiras x27-51)
+  taz: {
+    fps: 10, idle: 1, side: true,
+    parts: [
+      { src: [0, 0, 51, 22], off: [[0, 0], [0, 1], [0, 0], [0, 1]] },
+      { src: [0, 22, 18, 8], off: [[1, -1], [0, 0], [0, 0], [0, 0]] },
+      { src: [18, 22, 9, 8], off: [[0, 0], [0, 0], [1, -1], [0, 0]] },
+      { src: [27, 22, 10, 8], off: [[1, -1], [0, 0], [0, 0], [0, 0]] },
+      { src: [37, 22, 14, 8], off: [[0, 0], [0, 0], [1, -1], [0, 0]] },
+    ],
+  },
+  // cão do inferno 44x30 (trota rápido)
+  hound: {
+    fps: 13, idle: 1, side: true,
+    parts: [
+      { src: [0, 0, 44, 21], off: [[0, 0], [0, 1], [0, 0], [0, 1]] },
+      { src: [0, 21, 9, 9], off: [[1, -1], [0, 0], [0, 0], [0, 0]] },
+      { src: [9, 21, 11, 9], off: [[0, 0], [0, 0], [1, -1], [0, 0]] },
+      { src: [20, 21, 10, 9], off: [[1, -1], [0, 0], [0, 0], [0, 0]] },
+      { src: [30, 21, 14, 9], off: [[0, 0], [0, 0], [1, -1], [0, 0]] },
+    ],
+  },
+  // tricerátops 47x33 (pesado: passo lento e curto)
+  trike: {
+    fps: 7, idle: 1, side: true,
+    parts: [
+      { src: [0, 0, 47, 27], off: [[0, 0], [0, 1], [0, 0], [0, 1]] },
+      { src: [0, 27, 13, 6], off: [[1, -1], [0, 0], [0, 0], [0, 0]] },
+      { src: [13, 27, 9, 6], off: [[0, 0], [0, 0], [1, -1], [0, 0]] },
+      { src: [22, 27, 9, 6], off: [[1, -1], [0, 0], [0, 0], [0, 0]] },
+      { src: [31, 27, 16, 6], off: [[0, 0], [0, 0], [1, -1], [0, 0]] },
+    ],
+  },
+  // raptor 52x29, de lado, em DUAS pernas: a de trás e a da frente (com o bracinho) levantam uma de cada vez
+  raptor: {
+    fps: 11, idle: 1, side: true,
+    parts: [
+      { src: [0, 0, 52, 19], off: [[0, 0], [0, 1], [0, 0], [0, 1]] },
+      { src: [0, 19, 22, 10], off: [[1, -2], [0, 0], [0, 0], [0, 0]] },
+      { src: [22, 19, 30, 10], off: [[0, 0], [0, 0], [1, -2], [0, 0]] },
+    ],
+  },
+  // DE FRENTE, em duas pernas (como o esqueleto): perna esquerda e direita levantam uma de cada vez
+  // diabinho 32x32
+  imp: {
+    fps: 10, idle: 1,
+    parts: [
+      { src: [0, 0, 32, 26], off: [[0, 0], [0, 1], [0, 0], [0, 1]] },
+      { src: [0, 26, 15, 6], off: [[1, -2], [0, 0], [0, 0], [0, 0]] },
+      { src: [15, 26, 17, 6], off: [[0, 0], [0, 0], [1, -2], [0, 0]] },
+    ],
+  },
+  // Blue Marine 31x46
+  marine: {
+    fps: 8, idle: 1,
+    parts: [
+      { src: [0, 0, 31, 38], off: [[0, 0], [0, 1], [0, 0], [0, 1]] },
+      { src: [0, 38, 15, 8], off: [[1, -2], [0, 0], [0, 0], [0, 0]] },
+      { src: [15, 38, 16, 8], off: [[0, 0], [0, 0], [1, -2], [0, 0]] },
+    ],
+  },
+  // Chain Sarge 42x47 (pesado: passo lento)
+  sarge: {
+    fps: 6, idle: 1,
+    parts: [
+      { src: [0, 0, 42, 37], off: [[0, 0], [0, 1], [0, 0], [0, 1]] },
+      { src: [0, 37, 21, 10], off: [[1, -1], [0, 0], [0, 0], [0, 0]] },
+      { src: [21, 37, 21, 10], off: [[0, 0], [0, 0], [1, -1], [0, 0]] },
+    ],
+  },
+  // alma penada 32x36: FLUTUA (nada de passo): o corpo sobe e desce devagar e a cauda de fumaça ondula
+  ghost: {
+    fps: 3, idle: 0, float: true,
+    parts: [
+      { src: [0, 0, 32, 28], off: [[0, 0], [0, -1], [0, -2], [0, -1]] },
+      { src: [0, 28, 32, 8], off: [[0, 0], [1, -1], [0, -2], [-1, -1]] },
     ],
   },
 }

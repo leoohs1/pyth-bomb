@@ -46,6 +46,7 @@ export const ENEMY_TYPES = {
   egg: { name: 'Dino Egg', speed: 0, still: true, harmless: true, hatch: [16, 34], hatchNear: 3 },
   imp: { name: 'Imp', speed: 2.0, turnChance: 0.4, chase: 0.35, chaseRange: 6, poof: [4.5, 8] },
   hound: { name: 'Hellhound', speed: 2.3, turnChance: 0.3, chase: 0.8, chaseRange: 7, embers: true },
+  taz: { name: 'Snow Devil', speed: 1.7, turnChance: 0.35, chase: 0.4, chaseRange: 6 }, // diabo-da-tasmânia da neve (fase 2 do mundo 3): ver TAZ
   ghost: { name: 'Lost Soul', speed: 0.95, turnChance: 0.3, chase: 0.85, chaseRange: 8, phase: true, calm: 7 }, // calm: só vaga nos primeiros 7 s da fase
 }
 
@@ -60,6 +61,9 @@ export const EGG = { wobble: 1.6, nearRate: 2.5 }
 // INVESTIDA do tricerátops: até quantas casas ele te vê, quanto tempo bate o pé antes, a velocidade (casas/s),
 // quanto tempo fica tonto depois de bater e quanto espera até poder investir de novo
 export const TRIKE = { sight: 6, wind: 0.65, speed: 6.5, stun: 1.8, cool: 2.5 }
+// SNOW DEVIL (diabo-da-tasmânia, Frozen Pit): te vê na linha → gira no lugar (aviso), vira TORNADO e dispara;
+// bateu em parede/caixa/bomba RICOCHETEIA uma vez pro outro lado (é gelo, não freia); na batida seguinte fica tonto.
+export const TAZ = { sight: 6, wind: 0.5, speed: 7, stun: 1.3, cool: 2.2, bounces: 1 }
 // GRITO do raptor: até quantas casas ele te vê, até onde o grito chama os outros, quanto tempo o bando fica em alerta
 // (persegue de qualquer distância e um pouco mais rápido), quanto tempo para gritando e de quanto em quanto pode gritar
 export const RAPTOR = { sight: 5, call: 7, alert: 5, scream: 0.55, every: 9, alertSpeed: 1.15 }
@@ -183,6 +187,55 @@ function updateTrike(s, e, dt) {
   return false
 }
 
+// SNOW DEVIL: gira (wind), tornado (charge, com ricochete) e tonto (stun). Devolve true se cuidou do movimento.
+function updateTaz(s, e, dt) {
+  e.cool = Math.max(0, (e.cool ?? 0) - dt)
+  if (e.mode === 'wind') {
+    e.modeT -= dt
+    if (e.modeT <= 0) { e.mode = 'charge'; e.bounces = TAZ.bounces; s.events.push({ type: 'tazGo', x: e.x, y: e.y }) }
+    return true
+  }
+  if (e.mode === 'stun') {
+    e.modeT -= dt
+    if (e.modeT <= 0) { e.mode = null; e.cool = TAZ.cool }
+    return true
+  }
+  if (e.mode === 'charge') {
+    let d = DIRS[e.dir]
+    let step = TAZ.speed * dt
+    if ((e.x !== e.tx || e.y !== e.ty) && !open(s, e.tx, e.ty)) { e.tx -= d.dx; e.ty -= d.dy } // bomba nova na frente: volta
+    while (step > 0) {
+      if (e.x === e.tx && e.y === e.ty) {
+        const nx = e.tx + d.dx, ny = e.ty + d.dy
+        if (open(s, nx, ny)) { e.tx = nx; e.ty = ny }
+        else {
+          s.events.push({ type: 'tazBump', x: e.x + d.dx * 0.5, y: e.y + d.dy * 0.5, last: !(e.bounces > 0) })
+          if (e.bounces > 0 && open(s, e.tx - d.dx, e.ty - d.dy)) { // ricochete: volta girando pro outro lado
+            e.bounces--; e.dir = OPPOSITE[e.dir]; d = DIRS[e.dir]
+            continue
+          }
+          e.mode = 'stun'; e.modeT = TAZ.stun
+          s.shake = Math.min(0.3, (s.shake ?? 0) + 0.15)
+          return true
+        }
+      }
+      const dist = Math.abs(e.tx - e.x) + Math.abs(e.ty - e.y)
+      if (dist <= step) { e.x = e.tx; e.y = e.ty; step -= dist }
+      else { e.x += Math.sign(e.tx - e.x) * step; e.y += Math.sign(e.ty - e.y) * step; step = 0 }
+    }
+    return true
+  }
+  if (e.x === e.tx && e.y === e.ty && !e.cool) {
+    const dir = seePlayer(s, e.tx, e.ty, TAZ.sight)
+    if (dir) {
+      e.dir = dir; e.mode = 'wind'; e.modeT = TAZ.wind
+      s.events.push({ type: 'tazWind', x: e.x, y: e.y })
+      return true
+    }
+  }
+  return false
+}
+
 // RAPTOR: te viu = para, grita e chama o bando. Devolve true enquanto está parado gritando.
 function updateRaptor(s, e, dt) {
   e.alertT = Math.max(0, (e.alertT ?? 0) - dt)
@@ -280,6 +333,7 @@ export function updateEnemy(s, e, dt, random = Math.random) {
   if (e.bombT != null) e.bombT -= dt
   if (e.type === 'trike' && updateTrike(s, e, dt)) return
   if (e.type === 'raptor' && updateRaptor(s, e, dt)) return
+  if (e.type === 'taz' && updateTaz(s, e, dt)) return
   if (e.poofT != null && e.bombT == null) {
     e.poofT -= dt
     if (e.poofT <= 0 && e.x === e.tx && e.y === e.ty) {

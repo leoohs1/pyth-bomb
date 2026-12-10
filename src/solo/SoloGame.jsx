@@ -119,6 +119,7 @@ const DEATH_LINES = {
   planck: ['PLANCK was here first. 66 million years first.', 'Stomped by a philosopher.', 'PLANCK says: time is up.'],
   imp: ['Poked by an imp.', 'The imp was right behind you. Then it was everywhere.'],
   hound: ['Fetched by a hellhound.', 'Bad dog. Very bad dog.'],
+  taz: ['Spun out by a snow devil.', 'Never stand in line with a snow devil.'],
   ghost: ['A lost soul found you.', 'It walked through the crates. And through you.'],
   ember: ['Hot coals. Watch your step.', 'The hound left a warm trail.'],
   vent: ['The floor breathed fire.', 'That vent was glowing for a reason.'],
