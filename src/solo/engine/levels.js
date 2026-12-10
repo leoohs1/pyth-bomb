@@ -54,8 +54,8 @@ const WORLD2 = [
 //   por um instante; mata o jogador (os demônios não ligam). { count, idle: [min, max] segundos entre as labaredas }
 // - ice (mundo 3): manchas de GELO: no gelo você não para (se soltar a direção, continua deslizando até sair do gelo
 //   ou bater) e anda um pouco mais rápido. Os bichos andam normal.
-// Arte em pixel feita no ChatGPT (cenários hell/frozen/workshop, bichos, chefe, mapa). Músicas do Pixabay (uso livre): 'Creepy Devil Dance'
-// (moodmode), 'Frozen Nightmare' (TrenoX8), 'A Battle Worthy Of Christmas' (Potapapel); no volume das outras (~-25 LUFS).
+// Arte em pixel feita no ChatGPT (cenários hell/frozen/workshop, bichos, chefe, mapa). Músicas do Pixabay (uso livre): 'Down In Hell' (Emmraan; a Halls escolheu em 10/12 no lugar de 'Creepy Devil Dance')
+// 'Frozen Nightmare' (TrenoX8), 'A Battle Worthy Of Christmas' (Potapapel); no volume das outras (~-25 LUFS).
 const WORLD3 = [
   { name: 'Brimstone Gate', tagline: 'Wrong portal. Things are heating up', music: '/music/solo-hell.mp3', tileset: 'hell', vents: { count: 6, idle: [3.2, 5.5] }, enemies: { imp: 3, hound: 2 }, powerups: ['bomb', 'fire', 'bomb', 'fire', 'speed'], bonus: { count: 2, pool: ['bomb', 'fire', 'speed', 'shield'] }, blockChance: 0.55 },
   { name: 'Frozen Pit', tagline: 'The deepest ring of hell is ice cold', music: '/music/solo-frozen.mp3', arrival: 'down the burning stairs, into the frozen pit', tileset: 'frozen', ice: 6, enemies: { ghost: 3, imp: 3 }, powerups: ['bomb', 'fire', 'kick'], bonus: { count: 3, pool: ['bomb', 'fire', 'speed', 'speed', 'shield'] }, blockChance: 0.5 },
