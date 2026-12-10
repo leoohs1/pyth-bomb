@@ -42,10 +42,10 @@ export const SANTAN = {
   giftFly: 0.8,         // tempo do presente no ar
   giftFuse: 2.0,        // pavio do presente depois que cai
   giftRange: 2,
-  summonAt: 0.5,        // aos 50% da vida: anel de fogo + diabinhos
+  summonAt: 0.5,        // aos 50% da vida: anel de fogo + cães do inferno (antes eram diabinhos; Halls pediu cães, 10/12)
   summonMin: 3,
   summonMax: 22,
-  imps: 3,
+  hounds: 3,
   rainFirst: 3,         // furioso: 1ª chuva de enxofre...
   rainEvery: 8,         // ...e depois de tantos em tantos segundos
   rainCount: 3,
@@ -147,8 +147,8 @@ function updateGifts(s, dt) {
   s.gifts = s.gifts.filter((g) => !g.done)
 }
 
-// ---- ANEL DE FOGO + DIABINHOS: nascem longe do jogador
-function summonImps(s, b, random) {
+// ---- ANEL DE FOGO + CÃES DO INFERNO: nascem longe do jogador (pelo menos 6 casas), saindo de uma nuvem de fumaça
+function summonHounds(s, b, random) {
   const p = s.player
   const spots = []
   for (let y = 1; y < s.level.rows - 1; y++) {
@@ -158,9 +158,9 @@ function summonImps(s, b, random) {
       spots.push([x, y])
     }
   }
-  for (let i = 0; i < SANTAN.imps && spots.length; i++) {
+  for (let i = 0; i < SANTAN.hounds && spots.length; i++) {
     const [x, y] = spots.splice(Math.floor(random() * spots.length), 1)[0]
-    s.enemies.push(makeEnemy('imp', x, y))
+    s.enemies.push(makeEnemy('hound', x, y))
     s.events.push({ type: 'impPoof', x, y, arrive: true })
   }
   s.events.push({ type: 'collectors', x: b.x, y: b.y })
@@ -243,11 +243,11 @@ export function updateSantan(s, dt, random = Math.random) {
       return
     }
     dropItem(s, random)
-    if (!b.summoned && b.hp <= SANTAN.hp * SANTAN.summonAt) { // 50%: anel de fogo + diabinhos
+    if (!b.summoned && b.hp <= SANTAN.hp * SANTAN.summonAt) { // 50%: anel de fogo + cães
       b.summoned = true
       b.mode = 'shield'; b.t = 0
-      summonImps(s, b, random)
-      s.note = 'SANTAN hides in a ring of fire and calls his little helpers!'
+      summonHounds(s, b, random)
+      s.note = 'SANTAN hides in a ring of fire and calls his hellhounds!'
       s.noteUntil = s.time + 3.5
     }
     return

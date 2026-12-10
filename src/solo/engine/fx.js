@@ -144,7 +144,7 @@ export function consumeEvents(s) {
       }
       for (let i = 0; i < 6; i++) add({ kind: 'dust', x: cx + rand(-0.5, 0.5), y: cy + rand(-0.4, 0.4), life: rand(0.4, 0.7), size: rand(0.18, 0.3) })
     } else if (ev.type === 'collectors') {
-      add({ kind: 'text', text: ({ planck: 'RAPTORS!', santan: 'LITTLE HELPERS!' })[s.boss?.kind] ?? 'DEBT COLLECTORS!', x: cx, y: cy - 1.8, vy: -0.2, life: 2.2, color: '#ffe7a0', big: true })
+      add({ kind: 'text', text: ({ planck: 'RAPTORS!', santan: 'HELLHOUNDS!' })[s.boss?.kind] ?? 'DEBT COLLECTORS!', x: cx, y: cy - 1.8, vy: -0.2, life: 2.2, color: '#ffe7a0', big: true })
     } else if (ev.type === 'itemDrop') {
       // um item caiu na arena: anel dourado e faíscas
       add({ kind: 'ring', x: cx, y: cy, life: 0.5, color: '255, 230, 150', big: true })

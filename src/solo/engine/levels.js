@@ -58,7 +58,7 @@ const WORLD2 = [
 // (moodmode), 'Frozen Nightmare' (TrenoX8), 'A Battle Worthy Of Christmas' (Potapapel); no volume das outras (~-25 LUFS).
 const WORLD3 = [
   { name: 'Brimstone Gate', tagline: 'Wrong portal. Things are heating up', music: '/music/solo-hell.mp3', tileset: 'hell', vents: { count: 6, idle: [3.2, 5.5] }, enemies: { imp: 3, hound: 2 }, powerups: ['bomb', 'fire', 'bomb', 'fire', 'speed'], bonus: { count: 2, pool: ['bomb', 'fire', 'speed', 'shield'] }, blockChance: 0.55 },
-  { name: 'Frozen Pit', tagline: 'The deepest ring of hell is ice cold', music: '/music/solo-frozen.mp3', arrival: 'down the burning stairs, into the frozen pit', tileset: 'frozen', ice: 6, enemies: { ghost: 3, imp: 1, hound: 2 }, powerups: ['bomb', 'fire', 'kick'], bonus: { count: 3, pool: ['bomb', 'fire', 'speed', 'speed', 'shield'] }, blockChance: 0.5 },
+  { name: 'Frozen Pit', tagline: 'The deepest ring of hell is ice cold', music: '/music/solo-frozen.mp3', arrival: 'down the burning stairs, into the frozen pit', tileset: 'frozen', ice: 6, enemies: { ghost: 3, imp: 3 }, powerups: ['bomb', 'fire', 'kick'], bonus: { count: 3, pool: ['bomb', 'fire', 'speed', 'speed', 'shield'] }, blockChance: 0.5 },
   { name: "Santan's Workshop", tagline: "SANTAN made a list. You're on it", music: '/music/solo-santan.mp3', arrival: 'past the frozen gate, into the burning workshop', tileset: 'workshop', boss: 'santan', enemies: {}, powerups: ['bomb', 'bomb', 'fire', 'fire', 'speed'] },
 ]
 
@@ -69,11 +69,18 @@ const WORLD3 = [
 const WORLD2_OPEN = false
 const WORLD3_OPEN = false
 const DEV = import.meta.env?.DEV ?? true // fora do Vite (simulação em node) conta como teste
+// LINK DE TESTE (Halls, 10/12): quem tiver ?test=<chave> joga os mundos travados no site, pra dar opinião antes do lançamento.
+// Não é segredo de verdade (a chave vai no código do site), só não aparece em lugar nenhum. Pra cortar, troque a chave.
+const TEST_KEY = 'pyth-tst-k7m2'
 export const WORLD = (() => {
-  let w = 1
-  try { w = Number(new URLSearchParams(window.location.search).get('world')) } catch { return 1 }
-  if (w === 2 && (WORLD2_OPEN || DEV)) return 2
-  if (w === 3 && (WORLD3_OPEN || DEV)) return 3
+  let w = 1, tester = false
+  try {
+    const q = new URLSearchParams(window.location.search)
+    w = Number(q.get('world'))
+    tester = q.get('test') === TEST_KEY
+  } catch { return 1 }
+  if (w === 2 && (WORLD2_OPEN || DEV || tester)) return 2
+  if (w === 3 && (WORLD3_OPEN || DEV || tester)) return 3
   return 1
 })()
 export const LEVELS = { 2: WORLD2, 3: WORLD3 }[WORLD] ?? WORLD1
