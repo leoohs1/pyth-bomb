@@ -22,6 +22,19 @@ async function call(path, body, ms = 8000) {
   } finally { clearTimeout(t) }
 }
 
+// PLACAR (supabase/050_raffle_times.sql): melhor tempo de cada um, por jogo ('hell-xmas', 'odyssey-xmas')
+export async function board(game, token) {
+  const { data, error } = await supabase.rpc('raffle_board', { p_event: game, p_token: token ?? null })
+  return error ? null : data
+}
+
+// 83456 ms -> '1:23.4'
+export function fmtTime(ms) {
+  if (!(ms > 0)) return '–'
+  const t = Math.floor(ms / 100), m = Math.floor(t / 600), sec = Math.floor((t % 600) / 10)
+  return `${m}:${String(sec).padStart(2, '0')}.${t % 10}`
+}
+
 async function status(event, token) {
   const { data, error } = await supabase.rpc('raffle_status', { p_event: event, p_token: token ?? null })
   return error ? null : data
@@ -33,6 +46,7 @@ async function status(event, token) {
 //  st                       — { count, me } (quantos entraram, eu entrei?)
 //  run                      — como está a corrida atual: 'off' (não vale: começou sem login), 'on' (valendo),
 //                             'entered' (zerou e entrou), 'broken' (o servidor não conseguiu acompanhar)
+//  last                     — o tempo da corrida que acabou de entrar ({ ms, best, rank, record }) pro placar
 //  newRun(levelIndex)       — chamar quando uma corrida nova começa (só vale começando da fase 1)
 //  cleared(level)           — chamar quando passa da fase `level` (1, 2, 3...)
 export function useRaffle(mode) {
@@ -41,6 +55,7 @@ export function useRaffle(mode) {
   const [st, setSt] = useState(null)
   const [run, setRun] = useState('off')
   const [note, setNote] = useState(null)
+  const [last, setLast] = useState(null)
   const chain = useRef(null) // { lvl, stamp, wait } da corrida atual
   const acctRef = useRef(acct); acctRef.current = acct
   const infoRef = useRef(info); infoRef.current = info
@@ -62,7 +77,7 @@ export function useRaffle(mode) {
       else { chain.current = null; setRun('broken'); setNote(r.error) }
     })
     chain.current = c
-    setRun('on'); setNote(null)
+    setRun('on'); setNote(null); setLast(null)
   }, [mode])
 
   const newRun = useCallback((levelIndex) => {
@@ -85,7 +100,7 @@ export function useRaffle(mode) {
     }
     if (chain.current !== c) return
     if (r.stamp) { c.stamp = r.stamp; c.lvl = level; c.wait = null; return }
-    if (r.entered) { chain.current = null; setRun('entered'); setSt((s) => ({ ...(s || {}), count: r.count, me: true })); return }
+    if (r.entered) { chain.current = null; setRun('entered'); setLast(r.ms ? { ms: r.ms, best: r.best, rank: r.rank, record: r.record } : null); setSt((s) => ({ ...(s || {}), count: r.count, me: true })); return }
     chain.current = null; setRun('broken'); setNote(r.error)
   }, [])
 
@@ -96,5 +111,5 @@ export function useRaffle(mode) {
   }, [])
   const signOut = useCallback(() => { logout(acctRef.current); setAcct(null); chain.current = null; setRun('off') }, [])
 
-  return { acct, info, st, run, note, newRun, cleared, begin, signIn, signOut, refresh }
+  return { acct, info, st, run, note, last, newRun, cleared, begin, signIn, signOut, refresh }
 }

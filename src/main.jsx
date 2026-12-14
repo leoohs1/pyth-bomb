@@ -24,6 +24,7 @@ import DashApp from './dash/DashApp.jsx'
 import XmasApp from './xmas/XmasApp.jsx'
 import HqApp from './hq/HqApp.jsx'
 import PolisApp from './polis/PolisApp.jsx'
+import Leaderboard from './raffle/Leaderboard.jsx'
 
 const path = window.location.pathname
 // rotas separadas, só pra testar ideias visualmente — não fazem parte do jogo
@@ -49,6 +50,7 @@ const page = path.startsWith('/arena-preview') ? <ArenaPreview />
   : path.startsWith('/christmas') ? <PlayGate><XmasApp /></PlayGate> // Gift Rush: jogo de Natal (trenó do PIRB pegando presentes no ar)
   : path.startsWith('/hq') ? <PlayGate><HqApp /></PlayGate> // PYTH HQ (nome provisório): dedução social online, heróis x Marines Vermelhos; precisa do servidor (server/hq.js)
   : path.startsWith('/polis') ? <PlayGate><PolisApp /></PlayGate> // Pyth Polis (nome provisório): vila grega lenta; precisa do supabase/polis/G01
+  : path.startsWith('/leaderboard') ? <PlayGate><Leaderboard /></PlayGate> // placar da roleta de Natal (melhores tempos, sem prêmio)
   : path.startsWith('/play') ? <PlayGate><App /></PlayGate>
   : <Landing href="/play" /> // página inicial: o "Play now" leva pro /play
 

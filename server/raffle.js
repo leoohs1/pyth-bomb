@@ -5,7 +5,9 @@
 //   GET  /raffle/info?mode=solo          -> { event, mode, levels, ends } (event = a lista/pool; ou { event: null } sem evento agora)
 //   POST /raffle/start { token, mode }   -> { stamp }            (apertou pra começar a fase 1)
 //   POST /raffle/stamp { token, stamp, level } -> { stamp }      (passou da fase `level`)
-//                                        -> { entered, new, count } quando `level` é a última
+//                                        -> { entered, new, count, ms, best, rank } quando `level` é a última
+// PLACAR (supabase/050_raffle_times.sql): toda corrida terminada também grava o tempo (melhor tempo por pessoa, por JOGO:
+// o id do evento, ex. 'hell-xmas' e 'odyssey-xmas', não o pool). Vale mesmo pra quem já está no sorteio.
 // Cada carimbo diz: evento, quantas fases já passou, quando. O próximo só sai se passou tempo de verdade jogando
 // (MIN segundos por fase). Não dá pra pular fase (?level=3 não ganha carimbo) nem usar o carimbo de outra conta.
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto'
@@ -28,7 +30,7 @@ const eventNow = (mode, now = Date.now()) =>
   EVENTS.find((e) => e.mode === mode && now >= Date.parse(e.starts) && now < Date.parse(e.ends)) ?? null
 
 export function startRaffle({ url, key, secret = process.env.XMAS_SECRET, log = console.log } = {}) {
-  const state = { on: !!(url && key && secret), started: 0, stamps: 0, entered: 0, rejected: 0, lastError: null }
+  const state = { on: !!(url && key && secret), started: 0, stamps: 0, entered: 0, timed: 0, rejected: 0, lastError: null }
   const hits = new Map()
   function limited(k, max) {
     const minute = Math.floor(Date.now() / 60000)
@@ -62,14 +64,24 @@ export function startRaffle({ url, key, secret = process.env.XMAS_SECRET, log = 
     })
   }
 
-  async function enter(token, ev, secs) {
-    const res = await fetch(`${url}/rest/v1/rpc/raffle_enter`, {
+  async function rpc(fn, args) {
+    const res = await fetch(`${url}/rest/v1/rpc/${fn}`, {
       method: 'POST',
       headers: { apikey: key, 'content-type': 'application/json', ...(key.startsWith('sb_') ? {} : { authorization: `Bearer ${key}` }) },
-      body: JSON.stringify({ p_secret: secret, p_token: token, p_event: ev, p_secs: secs }),
+      body: JSON.stringify({ p_secret: secret, ...args }),
     })
     if (!res.ok) throw new Error(`Supabase ${res.status}`)
     return res.json()
+  }
+  const enter = (token, ev, secs) => rpc('raffle_enter', { p_token: token, p_event: ev, p_secs: secs })
+  // placar: se falhar (ex.: o 050 ainda não rodou), o sorteio segue normal
+  async function record(token, ev, ms) {
+    try {
+      const out = await rpc('raffle_time', { p_token: token, p_event: ev, p_ms: ms })
+      if (out?.error) { state.lastError = 'time: ' + out.error; return {} }
+      state.timed++
+      return { ms: out.ms, best: out.best, rank: out.rank, record: out.record }
+    } catch (e) { state.lastError = 'time: ' + String(e?.message || e); return {} }
   }
 
   async function post(path, req, ip) {
@@ -102,10 +114,11 @@ export function startRaffle({ url, key, secret = process.env.XMAS_SECRET, log = 
     state.stamps++
     if (b.level < ev.levels) return [200, { stamp: issue(ev.id, b.level, now, s.t0, s.own) }]
     try {
-      const out = await enter(token, poolOf(ev), Math.round((now - s.t0) / 1000))
+      const ms = now - s.t0
+      const [out, time] = await Promise.all([enter(token, poolOf(ev), Math.round(ms / 1000)), record(token, ev.id, ms)])
       if (out?.error) return [out.error === 'not allowed' ? 503 : 400, { error: out.error === 'not allowed' ? 'The raffle is not set up yet' : out.error }]
       if (out.new) state.entered++
-      return [200, out]
+      return [200, { ...out, ms, ...time, game: ev.id }]
     } catch (e) {
       state.lastError = String(e?.message || e)
       return [502, { error: 'Could not reach the raffle, try again' }]

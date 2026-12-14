@@ -1,5 +1,6 @@
 // Cartãozinho da ROLETA (aparece no mapa do Solo): entrar com nick + senha, quantos já entraram, se você está dentro.
 import { useState } from 'react'
+import { fmtTime } from './raffle.js'
 import './raffle.css'
 
 const WINNERS = 5
@@ -12,7 +13,7 @@ function endsIn(iso) {
 // raffle = useRaffle(...); atStart = está no mapa antes da fase 1 (entrar agora já vale pra esta corrida)
 // hint = texto fixo pra quem já entrou na conta e ainda não está no sorteio (ex.: menu do Odyssey); restart = como recomeçar
 export default function RaffleBox({ raffle, atStart, levelsLabel = 'all 3 levels', hint = null, restart = 'Press R to start a new run.', className = '' }) {
-  const { acct, info, st, run, note } = raffle
+  const { acct, info, st, run, note, last } = raffle
   if (!info) return null
   const inIt = st?.me || run === 'entered'
   const count = st?.count ?? 0
@@ -20,7 +21,14 @@ export default function RaffleBox({ raffle, atStart, levelsLabel = 'all 3 levels
     <div className={`rf-box${inIt ? ' is-in' : ''}${className ? ' ' + className : ''}`} onKeyDown={(e) => e.stopPropagation()}>
       <p className="rf-head"><span>🎟️ Christmas raffle</span><small>{WINNERS} winners · ends in {endsIn(info.ends)}</small></p>
       {inIt ? (
-        <p className="rf-in">✅ <b>You're in the raffle!</b> Good luck, {acct?.nick}.</p>
+        <>
+          <p className="rf-in">✅ <b>You're in the raffle!</b> Good luck, {acct?.nick}.</p>
+          {last && (
+            <p className="rf-time">⏱️ This run: <b>{fmtTime(last.ms)}</b>
+              {last.best ? <> · Best: <b>{fmtTime(last.best)}</b>{last.rank ? ` (#${last.rank})` : ''}{last.record && last.best === last.ms ? ' 🎉' : ''}</> : null}
+            </p>
+          )}
+        </>
       ) : !acct ? (
         <>
           <p className="rf-text">Beat <b>{levelsLabel}</b> to enter the draw. Sign in with your <b>Gift Rush</b> nick, or pick a new one.</p>
@@ -36,7 +44,7 @@ export default function RaffleBox({ raffle, atStart, levelsLabel = 'all 3 levels
         <p className="rf-text rf-warn">{atStart ? 'Getting your ticket ready…' : `This run does not count (it started before you signed in, or not from the first level). ${restart}`}</p>
       )}
       <p className="rf-foot">
-        <span>{count} {count === 1 ? 'player' : 'players'} in</span>
+        <span>{count} {count === 1 ? 'player' : 'players'} in · <a className="rf-link" href="/leaderboard" target="_blank" rel="noopener">🏆 Leaderboard</a></span>
         {acct && <span>Playing as <b>{acct.nick}</b> · <button type="button" className="rf-link" onClick={raffle.signOut}>Sign out</button></span>}
       </p>
     </div>

@@ -185,7 +185,7 @@ const server = http.createServer((req, res) => {
   const polis = !pp.on ? `off (${pp.reason})` : pp.lastError ? `error: ${pp.lastError}` : `${pp.kinds} feeds, ${pp.updates} updates`
   const gc = gameClock.state
   const clock = gc.on ? `on (${gc.rooms} rooms playing)` : gc.missing ? 'waiting for supabase/046' : gc.lastError ? `error: ${gc.lastError}` : 'off'
-  res.end(`Pyth Bomb PVP server ok · game clock ${clock} · ${tournaments.size} tournaments · ${hq.count()} hq rooms · ${wss.clients.size} connected · Entropy ${ent} · poker draws ${poker} · dash draws ${dashDraws.state.on ? `${dashDraws.state.ready} ready, ${dashDraws.state.made} made, ${dashDraws.state.runs} runs` : 'server only'} · polis prices ${polis} · gift rush ${xmasEvent.state.on ? `${xmasEvent.state.checked} runs checked` : 'off (no XMAS_SECRET)'} · raffle ${raffle.state.on ? `${raffle.state.entered} entered, ${raffle.state.stamps} stamps` : 'off'} · loop lag ${lagShown} ms\n`)
+  res.end(`Pyth Bomb PVP server ok · game clock ${clock} · ${tournaments.size} tournaments · ${hq.count()} hq rooms · ${wss.clients.size} connected · Entropy ${ent} · poker draws ${poker} · dash draws ${dashDraws.state.on ? `${dashDraws.state.ready} ready, ${dashDraws.state.made} made, ${dashDraws.state.runs} runs` : 'server only'} · polis prices ${polis} · gift rush ${xmasEvent.state.on ? `${xmasEvent.state.checked} runs checked` : 'off (no XMAS_SECRET)'} · raffle ${raffle.state.on ? `${raffle.state.entered} entered, ${raffle.state.stamps} stamps, ${raffle.state.timed} timed` : 'off'} · loop lag ${lagShown} ms\n`)
 })
 
 const wss = new WebSocketServer({
