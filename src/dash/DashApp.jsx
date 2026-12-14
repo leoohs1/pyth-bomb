@@ -15,6 +15,8 @@ import { HeroButton, HeroPicker } from '../HeroPicker.jsx'
 import { play, unlock } from '../sound.js'
 import { useSoloAudio } from '../pvp/useSoloAudio.js'
 import SoundToggle from '../SoundToggle.jsx'
+import { useRaffle } from '../raffle/raffle.js'
+import RaffleBox from '../raffle/RaffleBox.jsx'
 import './dash.css'
 
 const DT = 1 / 120
@@ -72,26 +74,38 @@ export default function DashApp() {
   // só no computador (npm run dev): /odyssey?level=3 já abre na fase 3, liberada, pra testar
   const [levelIdx, setLevelIdx] = useState(() => (DEV_LEVEL != null ? DEV_LEVEL : Math.min(clearedCount(), OPEN_LEVELS - 1)))
   const [cleared, setCleared] = useState(() => Math.max(clearedCount(), DEV_LEVEL ?? 0))
-  const start = (idx = levelIdx) => { unlock(); setLevelIdx(idx); setRun((r) => r + 1); setScreen('play') }
+  // ROLETA de Natal (src/raffle, server/raffle.js): logado, jogar da 1-1 até a 1-3 seguidas (Next level / Try again não
+  // quebram a corrida; começar do menu numa fase que não seja a 1-1 não vale) = 1 bilhete. Mesma lista do Inferno Run.
+  const raffle = useRaffle('odyssey')
+  const raffleRef = useRef(raffle)
+  raffleRef.current = raffle
+  // fresh = começou pelo menu (Play / história): a corrida da roleta recomeça; Next level e Try again continuam a mesma
+  const start = (idx = levelIdx, fresh = false) => {
+    unlock(); setLevelIdx(idx); setRun((r) => r + 1); setScreen('play')
+    if (fresh) raffleRef.current.newRun(idx)
+  }
   // na primeira vez, a historinha em quadrinhos antes da fase 1 (depois, só pelo botão Story do menu)
-  const play = () => { unlock(); if (levelIdx === 0 && !storySeen()) { setScreen('story'); return } start() }
-  const storyDone = () => { markStorySeen(); start() }
-  const onCleared = (idx, time) => { const n = Math.max(clearedCount(), idx + 1); saveCleared(n); setCleared(n); saveBest(idx, time) }
+  const play = () => { unlock(); if (levelIdx === 0 && !storySeen()) { setScreen('story'); return } start(levelIdx, true) }
+  const storyDone = () => { markStorySeen(); start(levelIdx, true) }
+  const onCleared = (idx, time) => {
+    const n = Math.max(clearedCount(), idx + 1); saveCleared(n); setCleared(n); saveBest(idx, time)
+    raffleRef.current.cleared(idx + 1) // a roleta só aceita a fase certa, na ordem
+  }
 
   return (
     <div className="dash-page">
       <SoundToggle className="sound-fixed" />
       {screen === 'menu' && <DashMenu hero={hero} onPick={pick} onStart={play} onStory={() => { unlock(); setScreen('story') }}
-        levelIdx={levelIdx} onLevel={setLevelIdx} cleared={cleared} />}
+        levelIdx={levelIdx} onLevel={setLevelIdx} cleared={cleared} raffle={raffle} />}
       {screen === 'story' && <DashStory onDone={storyDone} />}
       {screen === 'ending' && <DashStory panels={ENDING} onDone={() => setScreen('menu')} />}
-      {screen === 'play' && <DashPlay key={run} hero={hero} levelIdx={levelIdx} onMenu={() => setScreen('menu')} onAgain={() => start(levelIdx)}
+      {screen === 'play' && <DashPlay key={run} hero={hero} levelIdx={levelIdx} raffle={raffle} onMenu={() => setScreen('menu')} onAgain={() => start(levelIdx)}
         onNext={levelIdx + 1 < OPEN_LEVELS ? () => start(levelIdx + 1) : null} onCleared={onCleared} onEnding={() => setScreen('ending')} />}
     </div>
   )
 }
 
-function DashMenu({ hero, onPick, onStart, onStory, levelIdx, onLevel, cleared }) {
+function DashMenu({ hero, onPick, onStart, onStory, levelIdx, onLevel, cleared, raffle }) {
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1)
   const [picking, setPicking] = useState(false)
   return (
@@ -122,6 +136,8 @@ function DashMenu({ hero, onPick, onStart, onStory, levelIdx, onLevel, cleared }
           <button type="button" className="dash-btn dash-btn-story" onClick={onStory}>Story</button>
         </div>
         <p className="dash-keys">{TOUCH ? '◀ ▶ to run · big button to jump (hold = higher)' : '← → or A D to run · Space or ↑ to jump (hold = higher) · Esc = menu'}</p>
+        <RaffleBox raffle={raffle} atStart={false} levelsLabel="levels 1-1 to 1-3 in one go" className="dash-raffle"
+          hint={levelIdx === 0 ? 'Press Play: this run counts! Beat 1-1, 1-2 and 1-3 in one go to enter.' : 'Pick 1-1 and press Play: the run must go from 1-1 to 1-3 in one go.'} />
         <p className="dash-odds"><span className="dash-emoji" aria-hidden="true">🎲</span> Chests are drawn with Pyth Entropy · {ODDS.map((o) => `${cap(o.rarity)} ${o.chance}%`).join(' · ')}</p>
       </div>
       {picking && <HeroPicker current={hero} onPick={(id) => { onPick(id); setPicking(false) }} onClose={() => setPicking(false)} />}
@@ -129,7 +145,7 @@ function DashMenu({ hero, onPick, onStart, onStory, levelIdx, onLevel, cleared }
   )
 }
 
-function DashPlay({ hero, levelIdx = 0, onMenu, onAgain, onNext, onCleared, onEnding }) {
+function DashPlay({ hero, levelIdx = 0, raffle, onMenu, onAgain, onNext, onCleared, onEnding }) {
   const wrapRef = useRef(null)
   const canvasRef = useRef(null)
   const input = useRef({ left: false, right: false, jump: false })
@@ -262,8 +278,8 @@ function DashPlay({ hero, levelIdx = 0, onMenu, onAgain, onNext, onCleared, onEn
           <h2>{level.name}</h2>
           <span>The price must flow.</span>
         </div>
-        {hud?.done && <DashResult hud={hud} level={level} finale={levelIdx + 1 === OPEN_LEVELS && OPEN_LEVELS < LEVELS.length} won chests={chests} runInfo={runInfo} reveal={reveal} onAgain={onAgain} onMenu={onMenu} onNext={onNext} onEnding={onEnding} />}
-        {hud?.status === 'gameover' && <DashResult hud={hud} level={level} chests={chests} runInfo={runInfo} onAgain={onAgain} onMenu={onMenu} />}
+        {hud?.done && <DashResult hud={hud} level={level} finale={levelIdx + 1 === OPEN_LEVELS && OPEN_LEVELS < LEVELS.length} won chests={chests} runInfo={runInfo} reveal={reveal} raffle={raffle} onAgain={onAgain} onMenu={onMenu} onNext={onNext} onEnding={onEnding} />}
+        {hud?.status === 'gameover' && <DashResult hud={hud} level={level} chests={chests} runInfo={runInfo} raffle={raffle} onAgain={onAgain} onMenu={onMenu} />}
       </div>
       {showRotate && (
         <div className="dash-rotate" role="dialog" aria-label="Ready to play">
@@ -298,7 +314,7 @@ function useCommitCheck(reveal) {
   return ok
 }
 
-function DashResult({ hud, level, won, finale, chests, runInfo, reveal, onAgain, onMenu, onNext, onEnding }) {
+function DashResult({ hud, level, won, finale, chests, runInfo, reveal, raffle, onAgain, onMenu, onNext, onEnding }) {
   const s = hud.stars
   const best = finale && won ? bestTimes() : null
   const parts = best ? Array.from({ length: OPEN_LEVELS }, (_, i) => best[i]) : []
@@ -353,6 +369,7 @@ function DashResult({ hud, level, won, finale, chests, runInfo, reveal, onAgain,
           )}
         </div>
       )}
+      {raffle && <RaffleBox raffle={raffle} atStart={false} levelsLabel="1-1, 1-2 and 1-3 in one go" className="dash-raffle" restart="Go to the Menu and play from 1-1." />}
       <div className="dash-result-btns">
         {won && onNext && <button type="button" className="dash-btn dash-btn-go" onClick={onNext}>Next level ▶</button>}
         {won && level.final && onEnding && <button type="button" className="dash-btn dash-btn-go" onClick={onEnding}>Watch the ending ▶</button>}

@@ -194,3 +194,5 @@
 .dash-finale-split span { color: #9d88c9; }
 .dash-finale-soon { margin: 0; font-size: 15px; line-height: 1.5; color: #e9ddff; }
 .dash-level-btn.is-soon { opacity: 0.55; font-style: italic; }
+.dash-raffle { margin: 10px auto 6px; }
+.dash-result .dash-raffle { width: 100%; }

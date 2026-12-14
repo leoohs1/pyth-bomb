@@ -67,7 +67,7 @@ const WORLD3 = [
 // Ordem de lançamento (Halls, 09/12): o INFERNO (mundo 3, chefe Santan, clima de Natal) sai primeiro, na semana de 14/12;
 // os DINOS (mundo 2) ficam pra depois do Natal. Pra liberar um mundo, troque o WORLDx_OPEN dele pra true (só quando a Halls mandar).
 const WORLD2_OPEN = false
-const WORLD3_OPEN = false
+const WORLD3_OPEN = true // liberado pra todos (Halls, 14/12: semana do Inferno + Odyssey, sorteio único)
 const DEV = import.meta.env?.DEV ?? true // fora do Vite (simulação em node) conta como teste
 // LINK DE TESTE (Halls, 10/12): quem tiver ?test=<chave> joga os mundos travados no site, pra dar opinião antes do lançamento.
 // Não é segredo de verdade (a chave vai no código do site), só não aparece em lugar nenhum. Pra cortar, troque a chave.

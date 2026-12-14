@@ -10,13 +10,14 @@ function endsIn(iso) {
 }
 
 // raffle = useRaffle(...); atStart = está no mapa antes da fase 1 (entrar agora já vale pra esta corrida)
-export default function RaffleBox({ raffle, atStart, levelsLabel = 'all 3 levels' }) {
+// hint = texto fixo pra quem já entrou na conta e ainda não está no sorteio (ex.: menu do Odyssey); restart = como recomeçar
+export default function RaffleBox({ raffle, atStart, levelsLabel = 'all 3 levels', hint = null, restart = 'Press R to start a new run.', className = '' }) {
   const { acct, info, st, run, note } = raffle
   if (!info) return null
   const inIt = st?.me || run === 'entered'
   const count = st?.count ?? 0
   return (
-    <div className={`rf-box${inIt ? ' is-in' : ''}`} onKeyDown={(e) => e.stopPropagation()}>
+    <div className={`rf-box${inIt ? ' is-in' : ''}${className ? ' ' + className : ''}`} onKeyDown={(e) => e.stopPropagation()}>
       <p className="rf-head"><span>🎟️ Christmas raffle</span><small>{WINNERS} winners · ends in {endsIn(info.ends)}</small></p>
       {inIt ? (
         <p className="rf-in">✅ <b>You're in the raffle!</b> Good luck, {acct?.nick}.</p>
@@ -25,12 +26,14 @@ export default function RaffleBox({ raffle, atStart, levelsLabel = 'all 3 levels
           <p className="rf-text">Beat <b>{levelsLabel}</b> to enter the draw. Sign in with your <b>Gift Rush</b> nick, or pick a new one.</p>
           <SignIn raffle={raffle} />
         </>
+      ) : hint ? (
+        <p className="rf-text">{hint}</p>
       ) : run === 'on' ? (
         <p className="rf-text">This run counts! Beat {levelsLabel} to enter.</p>
       ) : run === 'broken' ? (
-        <p className="rf-text rf-warn">{note || 'This run does not count.'} {atStart ? '' : 'Press R to start a new run.'}</p>
+        <p className="rf-text rf-warn">{note || 'This run does not count.'} {atStart ? '' : restart}</p>
       ) : (
-        <p className="rf-text rf-warn">{atStart ? 'Getting your ticket ready…' : 'This run started before you signed in. Press R to start a new run that counts.'}</p>
+        <p className="rf-text rf-warn">{atStart ? 'Getting your ticket ready…' : `This run does not count (it started before you signed in, or not from the first level). ${restart}`}</p>
       )}
       <p className="rf-foot">
         <span>{count} {count === 1 ? 'player' : 'players'} in</span>

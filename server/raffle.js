@@ -2,7 +2,7 @@
 // Contas = as mesmas do Gift Rush (nick + senha). Uma entrada por pessoa por evento.
 //
 // O servidor acompanha a corrida fase a fase com "carimbos" assinados (HMAC com XMAS_SECRET, sem guardar nada na memória):
-//   GET  /raffle/info?mode=solo          -> { event, mode, levels, ends } (ou { event: null } sem evento agora)
+//   GET  /raffle/info?mode=solo          -> { event, mode, levels, ends } (event = a lista/pool; ou { event: null } sem evento agora)
 //   POST /raffle/start { token, mode }   -> { stamp }            (apertou pra começar a fase 1)
 //   POST /raffle/stamp { token, stamp, level } -> { stamp }      (passou da fase `level`)
 //                                        -> { entered, new, count } quando `level` é a última
@@ -11,9 +11,15 @@
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 
 // eventos (horário UTC; domingo 21h de Brasília = segunda 00:00 UTC)
+// pool: a LISTA do sorteio. Eventos com o mesmo pool caem na mesma lista (1 bilhete por pessoa, zerando qualquer um dos jogos).
+// Semana 2 (Halls, 14/12): Inferno Run (Solo mundo 3) OU Pyth Odyssey 1-1 a 1-3, um sorteio só ('xmas-w2').
+// min do Odyssey: a fase 1 tem ~172 casas; correndo no máximo (7,5 casas/s, 10,9 com as Lazer Boots) não dá em menos de ~19 s.
 const EVENTS = [
   { id: 'solo-xmas', mode: 'solo', levels: 3, min: [15, 15, 20], starts: '2026-12-01T00:00:00Z', ends: '2026-12-14T00:00:00Z' },
+  { id: 'hell-xmas', pool: 'xmas-w2', mode: 'solo-w3', levels: 3, min: [15, 15, 20], starts: '2026-12-14T00:00:00Z', ends: '2026-12-21T00:00:00Z' },
+  { id: 'odyssey-xmas', pool: 'xmas-w2', mode: 'odyssey', levels: 3, min: [16, 16, 22], starts: '2026-12-14T00:00:00Z', ends: '2026-12-21T00:00:00Z' },
 ]
+const poolOf = (ev) => ev.pool ?? ev.id
 const MAX_RUN_MS = 12 * 3600 * 1000
 const PER_MIN_IP = 60, PER_MIN_TOKEN = 30
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -96,7 +102,7 @@ export function startRaffle({ url, key, secret = process.env.XMAS_SECRET, log = 
     state.stamps++
     if (b.level < ev.levels) return [200, { stamp: issue(ev.id, b.level, now, s.t0, s.own) }]
     try {
-      const out = await enter(token, ev.id, Math.round((now - s.t0) / 1000))
+      const out = await enter(token, poolOf(ev), Math.round((now - s.t0) / 1000))
       if (out?.error) return [out.error === 'not allowed' ? 503 : 400, { error: out.error === 'not allowed' ? 'The raffle is not set up yet' : out.error }]
       if (out.new) state.entered++
       return [200, out]
@@ -114,7 +120,7 @@ export function startRaffle({ url, key, secret = process.env.XMAS_SECRET, log = 
     if (req.method === 'OPTIONS') { res.writeHead(204, headers); res.end(); return true }
     if (u.pathname === '/raffle/info' && req.method === 'GET') {
       const ev = eventNow(u.searchParams.get('mode') || '')
-      send(200, ev ? { event: ev.id, mode: ev.mode, levels: ev.levels, ends: ev.ends, on: state.on } : { event: null })
+      send(200, ev ? { event: poolOf(ev), mode: ev.mode, levels: ev.levels, ends: ev.ends, on: state.on } : { event: null })
       return true
     }
     if ((u.pathname !== '/raffle/start' && u.pathname !== '/raffle/stamp') || req.method !== 'POST') { send(404, { error: 'Not found' }); return true }

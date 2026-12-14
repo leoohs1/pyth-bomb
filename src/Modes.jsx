@@ -28,6 +28,11 @@ let pvpUrl = false
 try { pvpUrl = new URLSearchParams(window.location.search).get('pvp') === '1' } catch { /* tudo bem */ }
 
 // icon = emoji de reserva; img = arte do ícone (se o arquivo não existir ainda, aparece o emoji)
+// SORTEIO DE NATAL da semana 2 (14 a 20/12, server/raffle.js): Inferno Run OU Pyth Odyssey 1-1 a 1-3 = 1 bilhete.
+// Depois do domingo 20/12 às 21h (Brasília) o aviso some sozinho dos cards.
+const RAFFLE_W2 = Date.now() < Date.parse('2026-12-21T00:00:00Z')
+const RAFFLE_NOTE = ' 🎟️ Christmas raffle: beat 3 levels to enter!'
+
 const MODES = [
   {
     id: 'classic',
@@ -102,9 +107,19 @@ const MODES = [
     img: '/modes/odyssey.webp',
     title: 'Pyth Odyssey',
     badge: 'Beta', // só as fases 1 a 3 abertas por enquanto
-    sub: 'A pixel platform adventure in Ancient Greece. Stop Kronos and make the price flow again.',
+    sub: 'A pixel platform adventure in Ancient Greece. Stop Kronos and make the price flow again.' + (RAFFLE_W2 ? RAFFLE_NOTE : ''),
     locked: false,
     href: '/odyssey',
+  },
+  {
+    id: 'inferno',
+    icon: '😈',
+    img: '/modes/inferno.webp',
+    title: 'Inferno Run',
+    badge: 'New', // mundo 3 do Solo (liberado 14/12)
+    sub: "Wrong portal! Escape the underworld in 3 levels and beat SANTAN in his workshop." + (RAFFLE_W2 ? RAFFLE_NOTE : ''),
+    locked: false,
+    href: '/solo?world=3',
   },
   {
     id: 'solo',
