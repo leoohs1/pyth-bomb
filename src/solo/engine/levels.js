@@ -68,6 +68,9 @@ const WORLD3 = [
 // os DINOS (mundo 2) ficam pra depois do Natal. Pra liberar um mundo, troque o WORLDx_OPEN dele pra true (só quando a Halls mandar).
 const WORLD2_OPEN = false
 const WORLD3_OPEN = true // liberado pra todos (Halls, 14/12: semana do Inferno + Odyssey, sorteio único)
+// MUNDO 1 DESLIGADO nesta semana (Halls, 14/12): quem abre /solo cai direto no Inferno, pra ninguém recomeçar pela taverna.
+// Volta sozinho em 21/12 (fim do sorteio da semana 2). No localhost ou com o link de teste, ?world=1 ainda abre a taverna.
+const WORLD1_OFF = Date.now() < Date.parse('2026-12-21T00:00:00Z')
 const DEV = import.meta.env?.DEV ?? true // fora do Vite (simulação em node) conta como teste
 // LINK DE TESTE (Halls, 10/12): quem tiver ?test=<chave> joga os mundos travados no site, pra dar opinião antes do lançamento.
 // Não é segredo de verdade (a chave vai no código do site), só não aparece em lugar nenhum. Pra cortar, troque a chave.
@@ -81,6 +84,7 @@ export const WORLD = (() => {
   } catch { return 1 }
   if (w === 2 && (WORLD2_OPEN || DEV || tester)) return 2
   if (w === 3 && (WORLD3_OPEN || DEV || tester)) return 3
+  if (WORLD1_OFF && !(w === 1 && (DEV || tester))) return 3
   return 1
 })()
 export const LEVELS = { 2: WORLD2, 3: WORLD3 }[WORLD] ?? WORLD1

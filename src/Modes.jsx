@@ -130,6 +130,7 @@ const MODES = [
     sub: 'A Bomberman-style dungeon run in 3 levels: the tavern, the shipwreck and the whirlpool.',
     locked: false,
     href: '/solo',
+    hidden: RAFFLE_W2, // Halls, 14/12: taverna desligada nesta semana (o /solo abre o Inferno); volta em 21/12
   },
   {
     id: 'new',
