@@ -60,6 +60,15 @@ const DEV_LEVEL = (() => {
 // fases abertas no site: por enquanto só até a 3 (Halls testando); as outras aparecem como "Coming soon".
 // no computador (npm run dev) dá pra abrir todas com ?all=1
 const OPEN_LEVELS = import.meta.env.DEV && new URLSearchParams(window.location.search).get('all') ? LEVELS.length : 3
+// LINK de fase (Halls, 16/12): /odyssey?fase=2 ou ?fase=3 libera até essa fase neste navegador e já abre nela,
+// pra quem trava na 1-1 poder conhecer as outras. Não mexe na roleta: o bilhete continua exigindo 1-1 → 1-3 seguidas.
+// (roda na abertura da página, dentro do componente: CLEARED_KEY fica mais embaixo no arquivo)
+function linkLevel() {
+  const n = Number(new URLSearchParams(window.location.search).get('fase'))
+  if (!(n >= 1 && n <= OPEN_LEVELS)) return null
+  if (clearedCount() < n - 1) saveCleared(n - 1)
+  return n - 1
+}
 const CHEST_MIN_MS = 700 // o dado gira pelo menos isso (o sorteio pode chegar antes)
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
@@ -72,7 +81,11 @@ export default function DashApp() {
   useEffect(() => { const old = document.title; document.title = 'Pyth Odyssey · Pyth Bomb'; return () => { document.title = old } }, [])
   const pick = (id) => { setHero(id); try { localStorage.setItem(HERO_KEY, id) } catch { /* sem localStorage */ } }
   // só no computador (npm run dev): /odyssey?level=3 já abre na fase 3, liberada, pra testar
-  const [levelIdx, setLevelIdx] = useState(() => (DEV_LEVEL != null ? DEV_LEVEL : Math.min(clearedCount(), OPEN_LEVELS - 1)))
+  const [levelIdx, setLevelIdx] = useState(() => {
+    if (DEV_LEVEL != null) return DEV_LEVEL
+    const link = linkLevel()
+    return link != null ? link : Math.min(clearedCount(), OPEN_LEVELS - 1)
+  })
   const [cleared, setCleared] = useState(() => Math.max(clearedCount(), DEV_LEVEL ?? 0))
   // ROLETA de Natal (src/raffle, server/raffle.js): logado, jogar da 1-1 até a 1-3 seguidas (Next level / Try again não
   // quebram a corrida; começar do menu numa fase que não seja a 1-1 não vale) = 1 bilhete. Mesma lista do Inferno Run.
