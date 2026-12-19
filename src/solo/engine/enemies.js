@@ -52,7 +52,9 @@ export const ENEMY_TYPES = {
 
 // BRASAS que o cão do inferno deixa pelo caminho (segundos acesas) e a fumaça do diabinho (reaparecendo: inofensivo)
 export const EMBER = { life: 1.6 }
-export const IMP = { appear: 0.45 }
+// diabinho: depois do POOF ele fica um tempo ESCONDIDO e o chão marca onde vai reaparecer (warn s); nunca escolhe casa a
+// menos de `safe` casas do jogador e, se na hora de sair o jogador estiver a menos de `near`, espera (até `wait` s) ou troca de casa
+export const IMP = { appear: 0.45, warn: 1.3, safe: 5, near: 3, wait: 2.5 }
 export const emberAt = (s, x, y) => !!s.embers?.some((m) => m.x === x && m.y === y && m.t > 0)
 
 // o ovo choca: quanto tempo treme antes (aviso) e quanto mais rápido o relógio corre com o jogador perto
@@ -276,7 +278,7 @@ function rollEgg(s, e, dt) {
   for (;;) {
     const cx = sl.bx + sl.dx * Math.min(sl.p, 1), cy = sl.by + sl.dy * Math.min(sl.p, 1)
     e.x = cx; e.y = cy
-    const hit = s.enemies.find((o) => o !== e && o.alive && !ENEMY_TYPES[o.type].still && Math.abs(o.x - cx) < 0.7 && Math.abs(o.y - cy) < 0.7)
+    const hit = s.enemies.find((o) => o !== e && o.alive && !(o.hidden > 0) && !ENEMY_TYPES[o.type].still && Math.abs(o.x - cx) < 0.7 && Math.abs(o.y - cy) < 0.7)
     if (hit) { // STRIKE: o bicho cai e o ovo quebra
       if (hit.bombT != null) hit.bombT = 0
       else { hit.hp = 0; hit.alive = false; hit.deathT = 0 }
@@ -291,25 +293,52 @@ function rollEgg(s, e, dt) {
   }
 }
 
-// DIABINHO: some na fumaça e reaparece numa casa livre a 3-7 casas dele, longe do jogador
-function impPoof(s, e, random) {
+// DIABINHO: some na fumaça e vai pra uma casa livre a 3-7 casas dele, longe do jogador. Fica escondido (inofensivo)
+// enquanto o chão de lá avisa, e só então aparece (Halls, 19/12: na Brimstone Gate ele surgia do nada colado no herói)
+function impSpot(s, e, random) {
   const p = s.player
-  const spots = []
-  for (let y = 1; y < s.level.rows - 1; y++) {
-    for (let x = 1; x < s.level.cols - 1; x++) {
-      const d = Math.abs(x - e.tx) + Math.abs(y - e.ty)
-      if (d < 3 || d > 7 || !open(s, x, y)) continue
-      if (p.alive && Math.abs(x - p.x) + Math.abs(y - p.y) < 3) continue
-      if (s.flames.some((f) => f.x === x && f.y === y) || s.enemies.some((o) => o !== e && o.alive && Math.round(o.x) === x && Math.round(o.y) === y)) continue
-      spots.push([x, y])
+  for (const [safe, far] of [[IMP.safe, 7], [IMP.safe, 11], [IMP.safe - 1, 11], [IMP.near, 11]]) {
+    const spots = []
+    for (let y = 1; y < s.level.rows - 1; y++) {
+      for (let x = 1; x < s.level.cols - 1; x++) {
+        const d = Math.abs(x - e.tx) + Math.abs(y - e.ty)
+        if (d < 3 || d > far || !open(s, x, y)) continue
+        if (p.alive && Math.abs(x - p.x) + Math.abs(y - p.y) < safe) continue
+        if (s.flames.some((f) => f.x === x && f.y === y) || s.enemies.some((o) => o !== e && o.alive && Math.round(o.x) === x && Math.round(o.y) === y)) continue
+        spots.push([x, y])
+      }
     }
+    if (spots.length) return spots[Math.floor(random() * spots.length)]
   }
-  if (!spots.length) return false
-  const [x, y] = spots[Math.floor(random() * spots.length)]
-  s.events.push({ type: 'impPoof', x: e.x, y: e.y }, { type: 'impPoof', x, y, arrive: true })
-  e.x = e.tx = x; e.y = e.ty = y; e.dir = null
-  e.appearT = IMP.appear
+  return null
+}
+
+function impPoof(s, e, random) {
+  const spot = impSpot(s, e, random)
+  if (!spot) return false
+  s.events.push({ type: 'impPoof', x: e.x, y: e.y })
+  e.x = e.tx = spot[0]; e.y = e.ty = spot[1]; e.dir = null
+  e.hidden = IMP.warn; e.holdT = 0
   return true
+}
+
+// escondido: espera o aviso acabar; se o jogador chegou perto (ou botaram bomba ali), segura um pouco e depois troca de casa
+function impHidden(s, e, dt, random) {
+  e.hidden -= dt
+  if (e.hidden > 0) return
+  const p = s.player
+  const near = p.alive && Math.abs(e.x - p.x) + Math.abs(e.y - p.y) < IMP.near
+  if (!near && open(s, e.x, e.y)) {
+    e.hidden = 0
+    e.appearT = IMP.appear
+    s.events.push({ type: 'impPoof', x: e.x, y: e.y, arrive: true })
+    return
+  }
+  e.holdT += dt
+  if (e.holdT < IMP.wait && open(s, e.x, e.y)) { e.hidden = 0.05; return }
+  const spot = impSpot(s, e, random)
+  if (spot) { e.x = e.tx = spot[0]; e.y = e.ty = spot[1] }
+  e.hidden = IMP.warn; e.holdT = 0
 }
 
 export function updateEnemy(s, e, dt, random = Math.random) {
@@ -334,6 +363,7 @@ export function updateEnemy(s, e, dt, random = Math.random) {
   if (e.type === 'trike' && updateTrike(s, e, dt)) return
   if (e.type === 'raptor' && updateRaptor(s, e, dt)) return
   if (e.type === 'taz' && updateTaz(s, e, dt)) return
+  if (e.hidden > 0) return impHidden(s, e, dt, random)
   if (e.poofT != null && e.bombT == null) {
     e.poofT -= dt
     if (e.poofT <= 0 && e.x === e.tx && e.y === e.ty) {

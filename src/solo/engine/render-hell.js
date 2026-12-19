@@ -22,6 +22,30 @@ const R = (ctx, x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(qx(x
 export const HELL_ENEMIES = new Set(['imp', 'hound', 'ghost'])
 
 // ---------------------------------------------------------------- bichos
+// aviso do diabinho: círculo de fogo roxo/vermelho pulsando no chão + "!" em cima, fechando até ele sair
+export function drawImpWarn(ctx, e, time) {
+  const cx = e.x + 0.5, cy = e.y + 0.55
+  const k = Math.min(1, Math.max(0, 1 - e.hidden / IMP.warn)) // 0 = acabou de sumir, 1 = vai sair
+  const pulse = 0.5 + 0.5 * Math.sin(time * (8 + k * 10))
+  ctx.save()
+  ctx.fillStyle = `rgba(255, 60, 40, ${0.18 + 0.22 * pulse})`
+  ctx.beginPath(); ctx.ellipse(cx, cy, 0.42, 0.3, 0, 0, Math.PI * 2); ctx.fill()
+  ctx.strokeStyle = `rgba(200, 120, 255, ${0.65 + 0.35 * pulse})`
+  ctx.lineWidth = 0.06
+  ctx.setLineDash([0.12, 0.09]); ctx.lineDashOffset = -time * 0.8
+  const r = 0.62 - 0.22 * k
+  ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 0.72, 0, 0, Math.PI * 2); ctx.stroke()
+  ctx.setLineDash([])
+  // "!" pulando em cima da casa
+  const bob = Math.sin(time * 9) * 0.05
+  ctx.fillStyle = `rgba(255, 90, 60, ${0.75 + 0.25 * pulse})`
+  ctx.strokeStyle = 'rgba(40, 0, 20, 0.8)'; ctx.lineWidth = 0.04
+  ctx.beginPath(); ctx.rect(cx - 0.06, cy - 0.78 + bob, 0.12, 0.3); ctx.fill(); ctx.stroke()
+  ctx.beginPath(); ctx.rect(cx - 0.06, cy - 0.42 + bob, 0.12, 0.11); ctx.fill(); ctx.stroke()
+  ctx.restore()
+  return true
+}
+
 export function drawHellEnemy(ctx, e, time) {
   if (!e.alive && e.deathT > 0.6) return
   const dying = e.alive ? 0 : e.deathT / 0.6

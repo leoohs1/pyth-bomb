@@ -606,7 +606,7 @@ function tryKick(s, p, d) {
 function slideFree(s, b, dx, dy) {
   const x = b.x + dx, y = b.y + dy
   if (tileAt(s.level, x, y) !== FLOOR || bombAt(s, x, y)) return false
-  if (s.enemies.some((e) => e.alive && Math.round(e.x) === x && Math.round(e.y) === y)) return false
+  if (s.enemies.some((e) => e.alive && !(e.hidden > 0) && Math.round(e.x) === x && Math.round(e.y) === y)) return false
   if (s.boss?.alive && Math.abs(s.boss.x - x) < 1.4 && Math.abs(s.boss.y - y) < 1.4) return false
   const p = s.player
   return !(p.alive && Math.round(p.x) === x && Math.round(p.y) === y)
@@ -802,7 +802,7 @@ export function update(s, controls, dt) {
 
   // --- fogo machuca inimigos (a maioria morre na hora; o Chain Sarge aguenta 2)
   for (const e of s.enemies) {
-    if (!e.alive || e.hurtT > 0 || !flameAt(s, Math.round(e.x), Math.round(e.y))) continue
+    if (!e.alive || e.hurtT > 0 || e.hidden > 0 || !flameAt(s, Math.round(e.x), Math.round(e.y))) continue // diabinho escondido não está ali ainda
     if (e.bombT != null) { e.bombT = 0; continue } // fogo na cabeça-bomba: explode na hora
     e.hp--
     if (e.hp <= 0 && ENEMY_TYPES[e.type].bombhead) {
@@ -835,7 +835,7 @@ export function update(s, controls, dt) {
   if (p.alive) {
     const px = Math.round(p.x), py = Math.round(p.y)
     // fogo ou encostar num inimigo = morte
-    const touching = s.enemies.find((e) => e.alive && !ENEMY_TYPES[e.type].harmless && Math.abs(e.x - p.x) < 0.6 && Math.abs(e.y - p.y) < 0.6)
+    const touching = s.enemies.find((e) => e.alive && !ENEMY_TYPES[e.type].harmless && !(e.hidden > 0) && !(e.appearT > 0) && Math.abs(e.x - p.x) < 0.6 && Math.abs(e.y - p.y) < 0.6)
     if (flameAt(s, px, py)) killPlayer(s, 'fire')
     else if (jetAt(s, px, py)) killPlayer(s, 'water')
     else if (rockAt(s, px, py)) killPlayer(s, 'rock')

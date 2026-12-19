@@ -6,7 +6,7 @@ import { BOSS } from './boss.js'
 import { PLANCK } from './planck.js'
 import { ROCK, VINE } from './hazards.js'
 import { EGG } from './enemies.js'
-import { HELL_ENEMIES, drawHellEnemy, drawIce, drawEmbers, drawVentFloor, drawVentFire, drawGift, drawFlyingGifts, drawFurnace, drawSantan } from './render-hell.js'
+import { HELL_ENEMIES, drawHellEnemy, drawImpWarn, drawIce, drawEmbers, drawVentFloor, drawVentFire, drawGift, drawFlyingGifts, drawFurnace, drawSantan } from './render-hell.js'
 import { hullWallOf, borderWallOf } from './wallmix.js'
 import { SOLO_XMAS, drawXmasDecor, drawHeroHat } from './xmasDecor.js' // Natal: pisca-pisca, guirlandas e gorro (só desenho)
 import { sprite, tileSprite, tinted, hueShifted, floorTile, wallVariants, leakFrames, bossFrames, planckFrames, holeFrames, warnFrames, jetFrames, walkFrames, playerCanFlip, isPixel, PX_TILE, RIGS } from './sprites.js'
@@ -1127,6 +1127,7 @@ function drawEnemySprite(ctx, e, time, img) {
 
 function drawEnemy(ctx, e, time) {
   if (!e.alive && e.deathT > 0.6) return
+  if (e.hidden > 0) return e.alive && drawImpWarn(ctx, e, time) // diabinho escondido: só o aviso no chão de onde ele vai sair
   const art = e.type === 'taz' && e.alive && e.mode // snow devil: arte de tornado girando e de tonto
     ? sprite(e.mode === 'stun' ? 'taz_dizzy' : 'taz_spin') ?? sprite('enemy_taz')
     : sprite(`enemy_${e.type}`)

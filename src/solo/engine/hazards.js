@@ -69,7 +69,7 @@ export function updateVines(s, dt) {
     if (g.t > 0) continue
     const p = s.player
     const busy = (p.alive && Math.abs(p.x - g.x) < 0.95 && Math.abs(p.y - g.y) < 0.95) ||
-      s.enemies.some((e) => e.alive && Math.abs(e.x - g.x) < 0.95 && Math.abs(e.y - g.y) < 0.95) ||
+      s.enemies.some((e) => e.alive && !(e.hidden > 0) && Math.abs(e.x - g.x) < 0.95 && Math.abs(e.y - g.y) < 0.95) ||
       s.bombs.some((b) => b.x === g.x && b.y === g.y) ||
       s.flames.some((f) => f.x === g.x && f.y === g.y) ||
       s.powerups.some((q) => q.revealed && !q.taken && q.x === g.x && q.y === g.y) ||
